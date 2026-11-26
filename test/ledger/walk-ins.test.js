@@ -50,6 +50,7 @@ describe('RSV-17 予約なしの利用', () => {
           cause: null,
           walk_in: 1,
           created_at: T10 + 30_123,
+          released_at: null,
         },
       ]);
       const started = events(state, 'walk_in_started');

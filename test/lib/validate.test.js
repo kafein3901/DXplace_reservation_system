@@ -237,4 +237,27 @@ describe('RSV-25 数値の変更の値（validateSettingValue）', () => {
       expect(validateSettingValue(key, input)).toEqual({ ok: false, code: 'INPUT_SETTING_VALUE' });
     },
   );
+
+  const DAY_MAX = Math.floor(Number.MAX_SAFE_INTEGER / 86400000);
+
+  test.each([1, 7, DAY_MAX])('RSV-25 released_days の %d を受け付ける', (input) => {
+    expect(validateSettingValue('released_days', input)).toEqual({ ok: true, value: input });
+  });
+
+  test.each([
+    ['0', 0],
+    ['負の数', -1],
+    ['小数', 1.5],
+    ['NaN', NaN],
+    ['Infinity', Infinity],
+    ['ミリ秒に直すと安全な整数を超える', DAY_MAX + 1],
+    ['安全な整数を超える', Number.MAX_SAFE_INTEGER + 1],
+  ])('RSV-25 released_days で %s は INPUT_SETTING_VALUE', (_, input) => {
+    expect(validateSettingValue('released_days', input)).toEqual({ ok: false, code: 'INPUT_SETTING_VALUE' });
+  });
+
+  test('RSV-25 released_days の上限は日の単位で決まり、分の上限（MINUTE_MAX）とは違う', () => {
+    expect(DAY_MAX + 1).toBeLessThan(MINUTE_MAX);
+    expect(validateSettingValue('grace_minutes', DAY_MAX + 1)).toEqual({ ok: true, value: DAY_MAX + 1 });
+  });
 });

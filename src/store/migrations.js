@@ -2,7 +2,8 @@
 //
 // 版は古い順に並べる。1つの版は { version, statements }。
 // 決まり（schema.md 5.3）：
-//   - 版を足すときは、表・列・索引を足す SQL だけを書く。既存の列を消す・名前を変える・意味を変える SQL は書かない
+//   - 版を足すときは、表・列・索引を足す SQL と、足した列を既存の行のために埋める SQL、足した数値の初期値の行を入れる SQL だけを書く。
+//     既存の列を消す・名前を変える・意味を変える SQL と、既存の列の値を書き換える SQL は書かない
 //   - 適用済みの版の中身は書き換えない。直したいときは次の版を足す
 //   - 列を足すときは、NULL を許すか既定値を付ける
 export const MIGRATIONS = [
@@ -131,6 +132,32 @@ export const MIGRATIONS = [
         ('max_count', 3, 0),
         ('grace_minutes', 15, 0),
         ('max_length_minutes', 1440, 0)`,
+    ],
+  },
+  {
+    // 版 2：自己紹介（USR-11）と確保を解かれた自分の予約（VIW-6）のための列・索引・初期データ（schema.md 5.1.1）
+    version: 2,
+    statements: [
+      // 2.1 現在の自己紹介。持たなければ NULL
+      `ALTER TABLE users ADD COLUMN intro TEXT`,
+
+      // 2.3 確保を解かれた時刻。確保中は NULL
+      `ALTER TABLE reservations ADD COLUMN released_at INTEGER`,
+
+      // 既存の解かれた予約は、今の状態へ移った記録の at で埋める。記録の行がなければ NULL のまま残る
+      `UPDATE reservations
+       SET released_at = (
+         SELECT MAX(e.at) FROM events AS e
+         WHERE e.reservation_id = reservations.id
+           AND e.kind = 'reservation_status'
+           AND json_extract(e.detail, '$.to') = reservations.status
+       )
+       WHERE status NOT IN ('reserved', 'in_use')`,
+
+      `CREATE INDEX reservations_user_released ON reservations (user_id, released_at)`,
+
+      // 4 初期データ
+      `INSERT INTO settings (key, value, effective_at) VALUES ('released_days', 7, 0)`,
     ],
   },
 ];

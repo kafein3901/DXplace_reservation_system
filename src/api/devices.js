@@ -1,4 +1,4 @@
-// 機器と予約状況（docs/design/detailed/api.md 8.18〜8.22・8.24。MNG-1, MNG-2, VIW-1〜VIW-3, LOG-2〜LOG-4）
+// 機器と予約状況（docs/design/detailed/api.md 8.18〜8.22・8.24。MNG-1, MNG-2, VIW-1〜VIW-4, LOG-2〜LOG-4）
 // 共2・共3・共4（本文を読めたか）は ledger.js が確かめ、期限の延長も ledger.js が付ける（api.md 8.5・8.12）。
 // どれも、共3 から書き込みの終わりまで await がないので、ほぼ同時の要求も1つずつ処理される（RSV-23）
 import { adminEvent } from './admin-event.js';
@@ -8,7 +8,7 @@ import { hasStringFields } from '../lib/body.js';
 import { DAY_MS, formatDate, formatDateTime, parseDate } from '../lib/time.js';
 import { validateDeviceName } from '../lib/validate.js';
 import { checkDeviceActive, checkDeviceCreate, checkDeviceDelete, checkDeviceRename } from '../rules/devices.js';
-import { daySlots } from '../rules/view.js';
+import { daySlots, deviceState } from '../rules/view.js';
 import {
   findCurrentDeviceByName,
   findDevice,
@@ -20,9 +20,11 @@ import {
 import { insertEvent } from '../store/events.js';
 import {
   findActiveReservationsByDevice,
+  findAllActiveReservations,
   findDayReservations,
   updateReservationAdminCancelled,
 } from '../store/reservations.js';
+import { listSettings } from '../store/settings.js';
 
 // 一覧に共通：自動の変化を反映し、削除していない機器を引く。記録は反映した自動の変化だけ
 function readDevices(storage, nowMin) {
@@ -38,9 +40,25 @@ export function listDevicesForAdmin({ storage, nowMin }) {
   return ok({ devices: readDevices(storage, nowMin) });
 }
 
-// GET /api/devices（api.md 8.22）。利用者の情報は含まない。now は画面が今日の日を決めるのに使う（TIM-1）
+// GET /api/devices（api.md 8.22。VIW-4, RSV-20）。機器ごとの空きの状態と、その状態がいつまでかを付ける。
+// 利用者の番号・名前・学籍番号は含まない（VIW-2）。now は画面が今日の日を決めるのに使う（TIM-1）
 export function listDevicesForUser({ storage, nowMin }) {
-  return ok({ devices: readDevices(storage, nowMin), now: formatDateTime(nowMin) });
+  const sql = storage.sql;
+  const devices = storage.transactionSync(() => {
+    applyAutoTransitions(sql, nowMin);
+    const settings = listSettings(sql);
+    // 全機器の確保中の予約を1回で引き、機器の番号で分ける（schema.md 3）
+    const byDevice = new Map();
+    for (const reservation of findAllActiveReservations(sql)) {
+      if (!byDevice.has(reservation.device_id)) byDevice.set(reservation.device_id, []);
+      byDevice.get(reservation.device_id).push(reservation);
+    }
+    return listCurrentDevices(sql).map((device) => {
+      const { state, until } = deviceState(byDevice.get(device.id) ?? [], nowMin, settings);
+      return { id: device.id, name: device.name, state, until: until === null ? null : formatDateTime(until) };
+    });
+  });
+  return ok({ devices, now: formatDateTime(nowMin) });
 }
 
 // GET /api/devices/{id}/day?date=YYYY-MM-DD（api.md 8.24。VIW-1〜VIW-3）。識別の組は受け取らない。
@@ -151,7 +169,8 @@ export function deleteDevice({ storage, params, auth, now, nowMin }) {
     const byId = new Map(active.map((reservation) => [reservation.id, reservation]));
     for (const id of checked.cancel) {
       const reservation = byId.get(id);
-      updateReservationAdminCancelled(sql, id, 'device_deleted');
+      // 確保を解かれた時刻は記録の at と同じ now（schema.md 2.3）
+      updateReservationAdminCancelled(sql, id, 'device_deleted', now);
       insertEvent(
         sql,
         adminEvent(now, auth, {

@@ -40,16 +40,22 @@ export function seedDeviceAndUser(state) {
   return { deviceId: 1, userId: 1 };
 }
 
-export function insertReservation(state, { deviceId = 1, userId = 1, startAt, endAt, status, walkIn = 0 }) {
-  state.storage.sql.exec(
+// cause と releasedAt は渡したときだけ書く。渡さなければ NULL。
+// 渡さなければ版 1 の表（released_at がない）にも入れられる（schema.test.js）
+export function insertReservation(state, { deviceId = 1, userId = 1, startAt, endAt, status, walkIn = 0, cause, releasedAt }) {
+  const sql = state.storage.sql;
+  sql.exec(
     `INSERT INTO reservations (device_id, user_id, start_at, end_at, status, cause, walk_in, created_at)
-     VALUES (?, ?, ?, ?, ?, NULL, ?, 0)`,
+     VALUES (?, ?, ?, ?, ?, ?, ?, 0)`,
     deviceId,
     userId,
     startAt,
     endAt,
     status,
+    cause ?? null,
     walkIn,
   );
-  return state.storage.sql.exec('SELECT last_insert_rowid() AS id').one().id;
+  const id = sql.exec('SELECT last_insert_rowid() AS id').one().id;
+  if (releasedAt !== undefined) sql.exec('UPDATE reservations SET released_at = ? WHERE id = ?', releasedAt, id);
+  return id;
 }

@@ -1,6 +1,7 @@
 // 入力の検証（docs/design/detailed/rules.md 1.2・6.2）
 // 正しい入力なら { ok: true, value }（value はそろえた値）、違えば { ok: false, code }。
 // 引数が文字列であることは api/ が先に確かめる（INPUT_BODY。error-codes.md 3.1）
+import { DAY_MS, MINUTE_MS } from './time.js';
 
 // 全角の英数字と記号（U+FF01〜U+FF5E）を半角に直し、A〜Z を小文字にする。
 // ほかの文字（全角の空白 U+3000 を含む）は変えない。学籍番号の正規化（USR-4）にも使う
@@ -87,13 +88,13 @@ export function validateCohort(role, v) {
   return { ok: true, value: v };
 }
 
-// 数値の変更の値（RSV-25。rules.md 6.17）。1以上の安全な整数。分の2つは、ミリ秒に直しても安全な整数であること。
-// 値が数値でないときは、この前の共4 で INPUT_BODY にする（api.md 8.42）
-const MINUTE_SETTING_KEYS = ['grace_minutes', 'max_length_minutes'];
+// 数値の変更の値（RSV-25。rules.md 6.17）。1以上の安全な整数。分の2つと日の released_days は、
+// ミリ秒に直しても安全な整数であること。値が数値でないときは、この前の共4 で INPUT_BODY にする（api.md 8.42）
+const UNIT_MS = { grace_minutes: MINUTE_MS, max_length_minutes: MINUTE_MS, released_days: DAY_MS };
 
 export function validateSettingValue(key, v) {
   if (!Number.isSafeInteger(v) || v < 1) return { ok: false, code: 'INPUT_SETTING_VALUE' };
-  if (MINUTE_SETTING_KEYS.includes(key) && !Number.isSafeInteger(v * 60000)) {
+  if (UNIT_MS[key] !== undefined && !Number.isSafeInteger(v * UNIT_MS[key])) {
     return { ok: false, code: 'INPUT_SETTING_VALUE' };
   }
   return { ok: true, value: v };

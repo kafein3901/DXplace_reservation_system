@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
-import { dueTransitions } from '../../src/rules/transitions.js';
+import { dueTransitions, graceEndAt } from '../../src/rules/transitions.js';
+import { deadlineAt, deviceState } from '../../src/rules/view.js';
 
 const T10 = Date.UTC(2026, 10, 20, 1, 0); // 2026-11-20T10:00（日本時間）
 const MIN = 60_000;
@@ -109,5 +110,43 @@ describe('RSV-21 変化は起きる時刻の順に、同じ時刻なら予約の
     const copy = structuredClone(reservations);
     dueTransitions(reservations, initial, T10 + 60 * MIN);
     expect(reservations).toEqual(copy);
+  });
+});
+
+describe('RSV-13 猶予の終わり（graceEndAt。rules.md 5.1.1）', () => {
+  test('RSV-13 開始 + 猶予が終了より前なら、開始 + 猶予', () => {
+    expect(graceEndAt(reservation(1, 'reserved', T10, T10 + 60 * MIN), initial)).toBe(T10 + 15 * MIN);
+  });
+
+  test('RSV-16 開始 + 猶予が終了より後なら、終了時刻', () => {
+    expect(graceEndAt(reservation(1, 'reserved', T10, T10 + 5 * MIN), initial)).toBe(T10 + 5 * MIN);
+  });
+
+  test('RSV-16 開始 + 猶予が終了と同じなら、その時刻', () => {
+    expect(graceEndAt(reservation(1, 'reserved', T10, T10 + 15 * MIN), initial)).toBe(T10 + 15 * MIN);
+  });
+
+  test('RSV-26 猶予は開始時刻の時点の値で、開始時刻より後に変えた値は使わない', () => {
+    const settings = [
+      ...initial,
+      { id: 4, key: 'grace_minutes', value: 5, effective_at: T10 - MIN }, // 開始の前に有効
+      { id: 5, key: 'grace_minutes', value: 30, effective_at: T10 + MIN }, // 開始の後に有効
+    ];
+    expect(graceEndAt(reservation(1, 'reserved', T10, T10 + 60 * MIN), settings)).toBe(T10 + 5 * MIN);
+  });
+
+  test('RSV-13 予約の状態は見ない（予約済に使うかは呼ぶ側が決める）', () => {
+    expect(graceEndAt(reservation(1, 'in_use', T10, T10 + 60 * MIN), initial)).toBe(T10 + 15 * MIN);
+  });
+
+  test.each([
+    ['猶予のほうが短い', T10 - 5 * MIN, T10 + 60 * MIN],
+    ['猶予のほうが長い', T10 - 5 * MIN, T10 + 3 * MIN],
+  ])('VIW-7 予約済について、dueTransitions の無断不使用の時刻・deviceState の until・deadlineAt が同じ（%s）', (_, start, end) => {
+    const r = reservation(1, 'reserved', start, end);
+    const expected = graceEndAt(r, initial);
+    expect(dueTransitions([r], initial, expected)).toEqual([{ reservationId: 1, to: 'no_show', at: expected }]);
+    expect(deviceState([r], T10, initial)).toEqual({ state: 'reserved', until: expected });
+    expect(deadlineAt(r, initial)).toBe(expected);
   });
 });

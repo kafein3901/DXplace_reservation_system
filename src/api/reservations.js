@@ -1,4 +1,4 @@
-// 予約の操作（docs/design/detailed/api.md 8.16・8.25・8.27・8.29・8.30・8.32・8.34・8.35。RSV-2〜RSV-20, RSV-23, TIM-4, TIM-6, LOG-3）
+// 予約の操作（docs/design/detailed/api.md 8.16・8.25・8.27・8.29・8.30・8.32・8.34・8.35。RSV-2〜RSV-20, RSV-23, VIW-6, VIW-7, TIM-4, TIM-6, LOG-3）
 // 共2・共3・共4（本文を読めたか）は ledger.js が確かめ、期限の延長も ledger.js が付ける（api.md 8.12）。
 // 共3 から書き込みの終わりまで await がないので、ほぼ同時の要求も1つずつ処理される（RSV-23）
 import { applyAutoTransitions } from './auto.js';
@@ -15,11 +15,13 @@ import {
   checkReserve,
   checkWalkIn,
 } from '../rules/reservations.js';
+import { deadlineAt, releasedRange } from '../rules/view.js';
 import { findDevice } from '../store/devices.js';
 import { insertEvent } from '../store/events.js';
 import {
   findActiveReservationsByDevice,
   findActiveReservationsByUser,
+  findMyReleased,
   findMyReservations,
   findReservation,
   insertReservation,
@@ -175,8 +177,8 @@ export function startWalkIn({ storage, body, now, nowMin }) {
   return ok(reservationData(result.reservation));
 }
 
-// POST /api/my/reservations（api.md 8.29。RSV-7）。読むだけなので記録は書かない（反映した自動の変化を除く）
-export function listMyReservations({ storage, body, nowMin }) {
+// POST /api/my/reservations（api.md 8.29。RSV-7, VIW-6, VIW-7）。読むだけなので記録は書かない（反映した自動の変化を除く）
+export function listMyReservations({ storage, body, now, nowMin }) {
   // 共4：識別の組は文字列
   if (!hasStringFields(body, ['role', 'student_id'])) return refuse('INPUT_BODY');
 
@@ -189,21 +191,50 @@ export function listMyReservations({ storage, body, nowMin }) {
     // 自動の変化が先（RSV-21）。猶予を過ぎた予約済・終了時刻を過ぎた利用中は一覧に出ない
     applyAutoTransitions(sql, nowMin);
     const user = findUserByIdentity(sql, identity.role, identity.studentId);
-    return checkMyReservations({ user, userActive: user === null ? [] : findMyReservations(sql, user.id) });
+    const settings = listSettings(sql);
+    // 期間の日数は、この要求の nowMin の時点の値（rules.md 3.1）
+    const { days, since } = releasedRange(settings, nowMin);
+    const checked = checkMyReservations({
+      user,
+      userActive: user === null ? [] : findMyReservations(sql, user.id),
+      released: user === null ? [] : findMyReleased(sql, user.id, since),
+      since,
+    });
+    if (!checked.ok) return checked;
+    return {
+      ...checked,
+      days,
+      deadlines: checked.reservations.map((reservation) => deadlineAt(reservation, settings)),
+    };
   });
   if (!result.ok) return refuse(result.code);
 
   // 名前・期生・学籍番号・walk_in は入れない（api.md 8.29）
   return ok({
     now: formatDateTime(nowMin),
-    reservations: result.reservations.map((reservation) => ({
+    // 残りの時間を数える基準。clock() から取った値そのもので、秒以下を切り捨てない（VIW-7）
+    now_ms: now,
+    reservations: result.reservations.map((reservation, i) => ({
       id: reservation.id,
       device_id: reservation.device_id,
       device_name: reservation.device_name,
       start: formatDateTime(reservation.start_at),
       end: formatDateTime(reservation.end_at),
       status: reservation.status,
+      deadline: formatDateTime(result.deadlines[i]),
     })),
+    // 並びは台帳が秒を含む released_at で決めたもの。released_at は分までの文字列で返す
+    released: result.released.map((reservation) => ({
+      id: reservation.id,
+      device_id: reservation.device_id,
+      device_name: reservation.device_name,
+      start: formatDateTime(reservation.start_at),
+      end: formatDateTime(reservation.end_at),
+      status: reservation.status,
+      cause: reservation.cause,
+      released_at: formatDateTime(reservation.released_at),
+    })),
+    released_days: result.days,
   });
 }
 
@@ -226,8 +257,9 @@ export function cancelReservation({ storage, body, params, now, nowMin }) {
     const checked = checkCancel({ user, reservation });
     if (!checked.ok) return { code: checked.code };
 
-    // 状態だけを変える。cause は NULL のまま、時刻は変えない。直ちに解放される（RSV-8）
-    updateReservationStatus(sql, reservation.id, 'cancelled');
+    // 状態と確保を解かれた時刻（記録の at と同じ now。schema.md 2.3）を書く。cause は NULL のまま、時刻は変えない。
+    // 直ちに解放される（RSV-8）
+    updateReservationStatus(sql, reservation.id, 'cancelled', now);
     // 取消は時間帯の境界を決めないので、記録の at は秒を切り捨てない（TIM-5）
     insertEvent(sql, {
       at: now,
@@ -370,7 +402,8 @@ export function finishReservation({ storage, body, params, now, nowMin }) {
     if (!checked.ok) return { code: checked.code };
 
     // 直ちに解放する（RSV-19）。予定していた終了時刻を記録の before に残す（schema.md 2.3）
-    updateReservationFinish(sql, reservation.id, checked.end);
+    // 確保を解かれた時刻は記録の at と同じ now（秒を切り捨てない。schema.md 2.3）
+    updateReservationFinish(sql, reservation.id, checked.end, now);
     insertEvent(sql, {
       at: now,
       actor_kind: 'user',

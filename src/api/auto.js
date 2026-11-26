@@ -13,7 +13,8 @@ export function applyAutoTransitions(sql, nowMin) {
   // 返された順（起きる時刻の順、同じなら番号の順）に1件ずつ
   for (const transition of dueTransitions(candidates, settings, nowMin)) {
     const reservation = byId.get(transition.reservationId);
-    updateReservationStatus(sql, reservation.id, transition.to);
+    // 確保を解かれた時刻は記録の at と同じルール上の時刻（schema.md 2.3）
+    updateReservationStatus(sql, reservation.id, transition.to, transition.at);
     insertEvent(sql, {
       at: transition.at, // ルール上の時刻（RSV-21）
       actor_kind: 'auto',

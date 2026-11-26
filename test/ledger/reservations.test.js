@@ -48,6 +48,7 @@ describe('RSV-2 確保', () => {
           cause: null,
           walk_in: 0,
           created_at: T10 + 30_123,
+          released_at: null,
         },
       ]);
       const created = events(state, 'reservation_created');

@@ -48,13 +48,18 @@ export function checkOverlap(deviceActive, start, end, excludeId) {
   return overlaps ? { ok: false, code: 'RULE_OVERLAP' } : OK;
 }
 
+// nowMin を含む確保済みの予約（RSV-20、TIM-2）。空いているかの判定（checkVacant）と空きの一覧（rules.md 6.20 の deviceState）が
+// 同じ条件を使い、予約なしの利用の判定と表示が食い違わないようにする
+export function currentReservations(deviceActive, nowMin) {
+  return deviceActive.filter(
+    (reservation) => isActive(reservation) && reservation.start_at <= nowMin && nowMin < reservation.end_at,
+  );
+}
+
 // 段 8：機器が空いている（RSV-20）。nowMin を含む確保済みの時間帯がない（TIM-2）。
 // 自分の予約でも断る。RULE_OVERLAP より先に確かめ、「今は使えない」ことを見分けられるようにする（rules.md 6.11）
 export function checkVacant(deviceActive, nowMin) {
-  const busy = deviceActive.some(
-    (reservation) => isActive(reservation) && reservation.start_at <= nowMin && nowMin < reservation.end_at,
-  );
-  return busy ? { ok: false, code: 'RULE_DEVICE_BUSY' } : OK;
+  return currentReservations(deviceActive, nowMin).length > 0 ? { ok: false, code: 'RULE_DEVICE_BUSY' } : OK;
 }
 
 // 段を順に確かめ、最初に断った段の結果を返す（RSV-27）。すべて通れば null
@@ -97,15 +102,23 @@ export function checkWalkIn({ user, device, end, nowMin, settings, deviceActive 
   return firstRefusal(steps) ?? { ok: true, start: nowMin };
 }
 
-// 自分の予約の一覧（rules.md 6.12。RSV-7）。段 1 は api/ が先に確かめる。
-// 予約なしの利用で始めたものも出す。状態は rules でも確かめ、開始時刻の順（同じなら番号の順）に並べる。
-// 要素は選ばずにそのまま返す
-export function checkMyReservations({ user, userActive }) {
+// 確保を解かれた状態（RSV-1。VIW-6）
+const RELEASED = new Set(['cancelled', 'no_show', 'admin_cancelled', 'finished', 'admin_finished']);
+
+// 自分の予約の一覧（rules.md 6.12。RSV-7, VIW-6）。段 1 は api/ が先に確かめる。
+// 予約なしの利用で始めたものも出す。状態は rules でも確かめ、確保中は開始時刻の順（同じなら番号の順）に並べる。
+// released は store が released_at >= since で引いたもの。解かれた状態で released_at が since 以上（境界を含む）のものを、
+// released_at の新しい順（同じなら番号の大きい順）に並べる。released_at が null のもの（版 2 の前に解かれ、
+// 記録から埋められなかったもの。schema.md 5.1.1）は出さない。要素は選ばずにそのまま返す
+export function checkMyReservations({ user, userActive, released, since }) {
   if (user === null) return { ok: false, code: 'NOT_FOUND_USER' };
   const reservations = userActive
     .filter(isActive)
     .sort((a, b) => a.start_at - b.start_at || a.id - b.id);
-  return { ok: true, reservations };
+  const releasedList = released
+    .filter((reservation) => RELEASED.has(reservation.status) && reservation.released_at !== null && reservation.released_at >= since)
+    .sort((a, b) => b.released_at - a.released_at || b.id - a.id);
+  return { ok: true, reservations, released: releasedList };
 }
 
 // 取消（rules.md 6.12。RSV-8）。段 1 は api/ が先に確かめる。段 4〜8 はない。

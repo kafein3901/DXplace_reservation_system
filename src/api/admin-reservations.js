@@ -58,7 +58,8 @@ export function cancelReservationByAdmin({ storage, params, auth, now, nowMin })
     const checked = checkAdminCancel({ reservation });
     if (!checked.ok) return { code: checked.code };
 
-    updateReservationAdminCancelled(sql, reservation.id, 'admin_action');
+    // 確保を解かれた時刻は記録の at と同じ now（schema.md 2.3）
+    updateReservationAdminCancelled(sql, reservation.id, 'admin_action', now);
     insertEvent(
       sql,
       adminEvent(now, auth, {
@@ -88,7 +89,7 @@ export function finishReservationByAdmin({ storage, params, auth, now, nowMin })
     if (!checked.ok) return { code: checked.code };
 
     // 直ちに解放する。予定していた終了時刻を記録の before に残す（8.35 と同じ形）
-    updateReservationAdminFinished(sql, reservation.id, checked.end);
+    updateReservationAdminFinished(sql, reservation.id, checked.end, now);
     insertEvent(
       sql,
       adminEvent(now, auth, {

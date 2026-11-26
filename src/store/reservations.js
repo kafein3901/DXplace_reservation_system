@@ -11,9 +11,10 @@ export function findTransitionCandidates(sql, nowMin) {
   return sql.exec(SQL_TRANSITION_CANDIDATES, nowMin).toArray();
 }
 
-// 状態だけを変える。時刻・原因・予約なしの利用かは変えない（api.md 3.5 の 3）
-export function updateReservationStatus(sql, id, status) {
-  sql.exec('UPDATE reservations SET status = ? WHERE id = ?', status, id);
+// 確保を解く状態（no_show・finished・cancelled）に移し、同じ UPDATE で確保を解かれた時刻を書く（schema.md 2.3）。
+// 時刻・原因・予約なしの利用かは変えない。自動の変化（api.md 3.5 の 3）と取消（api.md 8.30）で使う
+export function updateReservationStatus(sql, id, status, releasedAt) {
+  sql.exec('UPDATE reservations SET status = ?, released_at = ? WHERE id = ?', status, releasedAt, id);
 }
 
 // その機器の予約済・利用中の予約の全件（reservations_device_status が使われる形）。機器の削除（MNG-2）と確保の重なり（RSV-3）で使う
@@ -29,9 +30,14 @@ export function findActiveReservationsByDevice(sql, deviceId) {
     .toArray();
 }
 
-// 管理者による取消。状態と原因だけを変え、時刻は変えない（api.md 8.21）
-export function updateReservationAdminCancelled(sql, id, cause) {
-  sql.exec("UPDATE reservations SET status = 'admin_cancelled', cause = ? WHERE id = ?", cause, id);
+// 管理者による取消。状態・原因・確保を解かれた時刻を書き、予約の時刻は変えない（api.md 8.21・8.38、schema.md 2.3）
+export function updateReservationAdminCancelled(sql, id, cause, releasedAt) {
+  sql.exec(
+    "UPDATE reservations SET status = 'admin_cancelled', cause = ?, released_at = ? WHERE id = ?",
+    cause,
+    releasedAt,
+    id,
+  );
 }
 
 // 予約状況で引く予約（api.md 8.24）：その機器の、終了が dayStart 以降で開始が dayEnd より前のもの。状態では絞らない。
@@ -90,6 +96,31 @@ export function findMyReservations(sql, userId) {
   return sql.exec(SQL_MY_RESERVATIONS, userId).toArray();
 }
 
+// 確保を解かれた自分の予約（api.md 8.29。VIW-6）：その利用者の、確保を解かれた時刻が since 以降の予約に、
+// devices を結合して機器の名前（削除した機器は削除の時点の名前）を付けたもの。状態では絞らない。
+// 出す状態・期間の境界・並びは rules が決める（rules.md 6.12）。
+// reservations_user_released が使われる形で書く。テストで EXPLAIN QUERY PLAN を見るため書き出す
+export const SQL_MY_RELEASED = `
+  SELECT r.id, r.device_id, d.name AS device_name, r.user_id, r.start_at, r.end_at, r.status, r.cause, r.walk_in, r.released_at
+  FROM reservations AS r JOIN devices AS d ON d.id = r.device_id
+  WHERE r.user_id = ? AND r.released_at >= ?`;
+
+export function findMyReleased(sql, userId, since) {
+  return sql.exec(SQL_MY_RELEASED, userId, since).toArray();
+}
+
+// 空きの一覧で引く予約（api.md 8.22。VIW-4）：全機器の予約済・利用中の全件。機器ごとに分けるのは api/。
+// reservations_status_start が使われる形で書く
+export function findAllActiveReservations(sql) {
+  return sql
+    .exec(
+      `SELECT id, device_id, user_id, start_at, end_at, status, cause, walk_in, created_at
+       FROM reservations
+       WHERE status IN ('reserved', 'in_use')`,
+    )
+    .toArray();
+}
+
 // 番号で引く（状態を問わない）。なければ null。本人の予約かは rules が確かめる（api.md 8.30）
 export function findReservation(sql, id) {
   const found = sql
@@ -113,9 +144,9 @@ export function updateReservationBegin(sql, id, startAt) {
   sql.exec("UPDATE reservations SET status = 'in_use', start_at = ? WHERE id = ?", startAt, id);
 }
 
-// 利用終了。状態を finished にし、終了時刻を nowMin にする。原因は NULL のまま（api.md 8.35）
-export function updateReservationFinish(sql, id, endAt) {
-  sql.exec("UPDATE reservations SET status = 'finished', end_at = ? WHERE id = ?", endAt, id);
+// 利用終了。状態を finished にし、終了時刻を nowMin に、確保を解かれた時刻を now にする。原因は NULL のまま（api.md 8.35）
+export function updateReservationFinish(sql, id, endAt, releasedAt) {
+  sql.exec("UPDATE reservations SET status = 'finished', end_at = ?, released_at = ? WHERE id = ?", endAt, releasedAt, id);
 }
 
 // 予約の管理の一覧で引く予約（api.md 8.37。MNG-3）：その機器の予約済・利用中の全件に、users を結合して
@@ -130,12 +161,13 @@ export function findAdminDeviceReservations(sql, deviceId) {
   return sql.exec(SQL_ADMIN_DEVICE_RESERVATIONS, deviceId).toArray();
 }
 
-// 管理者による終了。状態を admin_finished、終了時刻を nowMin、原因を admin_action にする。
+// 管理者による終了。状態を admin_finished、終了時刻を nowMin、原因を admin_action、確保を解かれた時刻を now にする。
 // 開始・予約なしの利用か・機器は変えない（api.md 8.39）
-export function updateReservationAdminFinished(sql, id, endAt) {
+export function updateReservationAdminFinished(sql, id, endAt, releasedAt) {
   sql.exec(
-    "UPDATE reservations SET status = 'admin_finished', end_at = ?, cause = 'admin_action' WHERE id = ?",
+    "UPDATE reservations SET status = 'admin_finished', end_at = ?, cause = 'admin_action', released_at = ? WHERE id = ?",
     endAt,
+    releasedAt,
     id,
   );
 }

@@ -95,7 +95,7 @@ describe('MNG-1 機器の追加と一覧', () => {
       expect(adminList.body.data).toEqual({ devices: expected });
       const userList = await send(ledger, userListReq(user));
       expect(userList.status).toBe(200);
-      expect(userList.body.data.devices).toEqual(expected);
+      expect(userList.body.data.devices).toEqual(expected.map((d) => ({ ...d, state: 'free', until: null })));
     });
   });
 
@@ -182,6 +182,74 @@ describe('TIM-1 利用者の機器の一覧の now', () => {
     await withLedger(async (ledger) => {
       const { admin } = await setup(ledger);
       expect((await send(ledger, adminListReq(admin))).body.data).not.toHaveProperty('now');
+    });
+  });
+});
+
+describe('VIW-4 空きの一覧（GET /api/devices の state・until）', () => {
+  const AT = T10 + 30_000; // 10:00:30
+  // 機器を names の順に作り、利用者を1人入れる
+  async function prepare(ledger, state, names) {
+    const session = await setup(ledger);
+    for (const name of names) await create(ledger, session.admin, name);
+    seedUser(state);
+    return session;
+  }
+  const list = async (ledger, user) => (await send(ledger, userListReq(user), { at: AT })).body.data.devices;
+
+  test('VIW-4 時計 10:00:30 で、予約のない機器は free・null、10:30 に始まる予約済だけの機器は free・10:30、次の日の予約だけの機器は free・その開始時刻', async () => {
+    await withLedger(async (ledger, state) => {
+      const { user } = await prepare(ledger, state, ['A', 'B', 'C']);
+      insertReservation(state, { deviceId: 2, startAt: T10 + 30 * MIN, endAt: T10 + 60 * MIN, status: 'reserved' });
+      insertReservation(state, { deviceId: 3, startAt: T10 + 24 * 60 * MIN, endAt: T10 + 25 * 60 * MIN, status: 'reserved' });
+      expect(await list(ledger, user)).toEqual([
+        { id: 1, name: 'A', state: 'free', until: null },
+        { id: 2, name: 'B', state: 'free', until: '2026-11-20T10:30' },
+        { id: 3, name: 'C', state: 'free', until: '2026-11-21T10:00' },
+      ]);
+    });
+  });
+
+  test('VIW-4 利用中 [9:00, 11:00) は in_use・11:00、予約済 [9:55, 11:00) は reserved・10:10、予約済 [10:00, 10:05) は reserved・10:05', async () => {
+    await withLedger(async (ledger, state) => {
+      const { user } = await prepare(ledger, state, ['A', 'B', 'C']);
+      insertReservation(state, { deviceId: 1, startAt: T10 - 60 * MIN, endAt: T10 + 60 * MIN, status: 'in_use' });
+      insertReservation(state, { deviceId: 2, startAt: T10 - 5 * MIN, endAt: T10 + 60 * MIN, status: 'reserved' });
+      insertReservation(state, { deviceId: 3, startAt: T10, endAt: T10 + 5 * MIN, status: 'reserved' });
+      expect(await list(ledger, user)).toEqual([
+        { id: 1, name: 'A', state: 'in_use', until: '2026-11-20T11:00' },
+        { id: 2, name: 'B', state: 'reserved', until: '2026-11-20T10:10' },
+        { id: 3, name: 'C', state: 'reserved', until: '2026-11-20T10:05' },
+      ]);
+    });
+  });
+
+  test('VIW-4, RSV-22 予約済 [9:45, 11:00) は 10:00 に呼ぶと無断不使用を反映した後なので free。終了時刻がちょうど 10:00 の利用中も free', async () => {
+    await withLedger(async (ledger, state) => {
+      const { user } = await prepare(ledger, state, ['A', 'B']);
+      insertReservation(state, { deviceId: 1, startAt: T10 - 15 * MIN, endAt: T10 + 60 * MIN, status: 'reserved' });
+      insertReservation(state, { deviceId: 2, startAt: T10 - 60 * MIN, endAt: T10, status: 'in_use' });
+      expect(await list(ledger, user)).toEqual([
+        { id: 1, name: 'A', state: 'free', until: null },
+        { id: 2, name: 'B', state: 'free', until: null },
+      ]);
+      expect(reservations(state).map((r) => r.status)).toEqual(['no_show', 'finished']);
+    });
+  });
+
+  test('VIW-4, VIW-2 並びは番号の順。1つの項目は id・name・state・until だけで、利用者の番号・名前・学籍番号を含まない。削除した機器は出ない', async () => {
+    await withLedger(async (ledger, state) => {
+      const { admin, user } = await prepare(ledger, state, ['A', 'B', 'C']);
+      insertReservation(state, { deviceId: 3, startAt: T10 - 60 * MIN, endAt: T10 + 60 * MIN, status: 'in_use' });
+      expect((await send(ledger, deleteReq(admin, 2), { at: AT })).status).toBe(200);
+      const response = await ledger.handle(userListReq(user), fixedClock(AT), routes);
+      const text = await response.text();
+      const items = JSON.parse(text).data.devices;
+      expect(items.map((d) => d.id)).toEqual([1, 3]);
+      for (const item of items) expect(Object.keys(item).sort()).toEqual(['id', 'name', 'state', 'until']);
+      expect(text).not.toContain('12345678');
+      expect(text).not.toContain('山田');
+      expect(text).not.toContain('user_id');
     });
   });
 });
@@ -290,7 +358,7 @@ describe('MNG-1 ない機器・削除した機器', () => {
       expect(result.status).toBe(200);
       expect(result.body.data).toEqual({ id, name: 'PC1' });
       expect((await send(ledger, adminListReq(admin))).body.data.devices).toEqual([{ id: 2, name: 'PC2' }]);
-      expect((await send(ledger, userListReq(user))).body.data.devices).toEqual([{ id: 2, name: 'PC2' }]);
+      expect((await send(ledger, userListReq(user))).body.data.devices).toEqual([{ id: 2, name: 'PC2', state: 'free', until: null }]);
       expect(devices(state)[0]).toEqual({ id, name: 'PC1', created_at: T10, deleted_at: T10 + 5 * MIN + 789 });
     });
   });
@@ -315,17 +383,19 @@ describe('MNG-2 機器の削除と予約', () => {
       const done = insertReservation(state, { deviceId: 1, startAt: T10 - 120 * MIN, endAt: T10 - 60 * MIN, status: 'finished' });
       const cancelled = insertReservation(state, { deviceId: 1, startAt: T10 + 60 * MIN, endAt: T10 + 90 * MIN, status: 'cancelled' });
 
-      expect((await send(ledger, deleteReq(admin, 1))).status).toBe(200);
+      const deletedAt = T10 + 5_678;
+      expect((await send(ledger, deleteReq(admin, 1), { at: deletedAt })).status).toBe(200);
 
       const byId = new Map(reservations(state).map((r) => [r.id, r]));
       for (const id of [r1, r2]) {
-        expect(byId.get(id)).toMatchObject({ status: 'admin_cancelled', cause: 'device_deleted' });
+        // 確保を解かれた時刻は削除の時刻（秒を切り捨てない。VIW-6）
+        expect(byId.get(id)).toMatchObject({ status: 'admin_cancelled', cause: 'device_deleted', released_at: deletedAt });
       }
       expect(byId.get(r1)).toMatchObject({ start_at: T10 + 60 * MIN, end_at: T10 + 120 * MIN });
       expect(byId.get(r2)).toMatchObject({ start_at: T10 + 180 * MIN, end_at: T10 + 240 * MIN });
-      expect(byId.get(other)).toMatchObject({ status: 'reserved', cause: null });
-      expect(byId.get(done)).toMatchObject({ status: 'finished', cause: null });
-      expect(byId.get(cancelled)).toMatchObject({ status: 'cancelled', cause: null });
+      expect(byId.get(other)).toMatchObject({ status: 'reserved', cause: null, released_at: null });
+      expect(byId.get(done)).toMatchObject({ status: 'finished', cause: null, released_at: null });
+      expect(byId.get(cancelled)).toMatchObject({ status: 'cancelled', cause: null, released_at: null });
     });
   });
 

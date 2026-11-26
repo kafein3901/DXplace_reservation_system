@@ -1,5 +1,5 @@
 // 数値の変更（api.md 8.41〜8.43。RSV-25, RSV-26, RSV-22, RSV-23, RSV-21, LOG-4, ADM-1）。
-// 時計は 10:00:30（nowMin = 10:00）、数値は初期値（件数 3、猶予 15分、長さ 1440分）
+// 時計は 10:00:30（nowMin = 10:00）、数値は初期値（件数 3、猶予 15分、長さ 1440分、確保を解かれた予約を表示する期間 7日）
 import { env } from 'cloudflare:test';
 import { describe, expect, test } from 'vitest';
 import { ORIGIN, insertReservation, rows, withLedger } from './helpers.js';
@@ -19,8 +19,9 @@ import {
 } from './reservation-helpers.js';
 
 const NOW_AT = at(10) + 30_000;
-const INITIAL = { max_count: 3, grace_minutes: 15, max_length_minutes: 1440 };
+const INITIAL = { max_count: 3, grace_minutes: 15, max_length_minutes: 1440, released_days: 7 };
 const MINUTE_MAX = Math.floor(Number.MAX_SAFE_INTEGER / 60000);
+const DAY_MAX = Math.floor(Number.MAX_SAFE_INTEGER / 86400000);
 
 const getReq = (admin, options = {}) => req('GET', '/api/admin/settings', { admin, ...options });
 const postReq = (admin, payload, options = {}) => req('POST', '/api/admin/settings', { body: payload, admin, ...options });
@@ -48,7 +49,7 @@ async function secondAdmin(ledger) {
 }
 
 describe('RSV-25 数値の現在の値と変更', () => {
-  test('RSV-25 初期データだけなら GET が 3・15・1440。max_count を 5 にすると応答と次の GET が 5 で、settings に 10:00 の行が1行足される', async () => {
+  test('RSV-25 初期データだけなら GET が 3・15・1440・7。max_count を 5 にすると応答と次の GET が 5 で、settings に 10:00 の行が1行足される', async () => {
     await withLedger(async (ledger, state) => {
       const { admin } = await setup(ledger);
 
@@ -99,6 +100,31 @@ describe('RSV-25 数値の現在の値と変更', () => {
       expect(result.status).toBe(200);
       expect(result.body.data).toEqual(INITIAL);
       expect(snapshot(state)).toEqual(before);
+    });
+  });
+
+  test('RSV-25, VIW-6 released_days を 3 にすると、応答と次の GET が 3 で、10:00 の行が1行足され、記録が残り、予約の表は変わらず、次の自分の予約の released_days が 3', async () => {
+    await withLedger(async (ledger, state) => {
+      const { admin, user } = await setup(ledger);
+      seed(state);
+      insertReservation(state, { startAt: at(11), endAt: at(12), status: 'reserved' });
+      const beforeReservations = reservations(state);
+      const before = settingRows(state).length;
+
+      const changed = await sendAt(ledger, postReq(admin, { key: 'released_days', value: 3 }));
+      expect(changed.status).toBe(200);
+      expect(changed.body.data).toEqual({ ...INITIAL, released_days: 3 });
+      expect((await sendAt(ledger, getReq(admin))).body.data).toEqual({ ...INITIAL, released_days: 3 });
+
+      const added = settingRows(state).slice(before);
+      expect(added.map((r) => [r.key, r.value, r.effective_at])).toEqual([['released_days', 3, at(10)]]);
+      const changedEvents = events(state, 'setting_changed');
+      expect(changedEvents).toHaveLength(1);
+      expect(JSON.parse(changedEvents[0].detail)).toEqual({ key: 'released_days', before: 7, after: 3, effective_at: at(10) });
+      expect(reservations(state)).toEqual(beforeReservations);
+
+      const mine = await sendAt(ledger, req('POST', '/api/my/reservations', { body: STUDENT, user }));
+      expect(mine.body.data.released_days).toBe(3);
     });
   });
 
@@ -236,6 +262,8 @@ describe('RSV-25 値の誤り（INPUT_SETTING_VALUE）', () => {
     ['max_count', Number.MAX_SAFE_INTEGER + 1],
     ['grace_minutes', MINUTE_MAX + 1],
     ['max_length_minutes', MINUTE_MAX + 1],
+    ['released_days', 0],
+    ['released_days', DAY_MAX + 1],
   ])('RSV-25 %s が %d なら INPUT_SETTING_VALUE で、何も書かず自動の変化も反映しない', async (key, value) => {
     await withLedger(async (ledger, state) => {
       const { admin } = await setup(ledger);

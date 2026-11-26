@@ -43,6 +43,7 @@ const r = ({ start = T(10), end = T(11), status = 'reserved', walkIn = 0, id = n
 });
 
 const PAST_STATES = ['cancelled', 'no_show', 'finished', 'admin_cancelled', 'admin_finished'];
+const SINCE = NOW - 7 * 24 * 60 * MIN; // 確保を解かれた予約を出す期間の始まり（初期値の7日）
 
 describe('TIM-6 過去の時刻（checkStartNotPast・checkEndNotPast）', () => {
   test('TIM-6 開始がちょうど nowMin は受け付ける', () => {
@@ -342,26 +343,88 @@ describe('RSV-7 自分の予約の一覧（checkMyReservations）', () => {
     const a = r({ id: 5, start: T(12), end: T(13) });
     const b = r({ id: 3, start: T(10), end: T(11), status: 'in_use', walkIn: 1, deviceId: 2 });
     const c = r({ id: 2, start: T(12), end: T(14), deviceId: 2 });
-    expect(checkMyReservations({ user: USER, userActive: [a, b, c] })).toEqual({ ok: true, reservations: [b, c, a] });
+    expect(checkMyReservations({ user: USER, userActive: [a, b, c], released: [], since: SINCE })).toEqual({
+      ok: true,
+      reservations: [b, c, a],
+      released: [],
+    });
   });
 
   test('RSV-7 要素はそのまま返す（項目を選ばない）', () => {
     const a = { ...r(), device_name: 'PC1' };
-    expect(checkMyReservations({ user: USER, userActive: [a] }).reservations[0]).toBe(a);
+    expect(checkMyReservations({ user: USER, userActive: [a], released: [], since: SINCE }).reservations[0]).toBe(a);
   });
 
   test('RSV-7 userActive が空なら空の配列', () => {
-    expect(checkMyReservations({ user: USER, userActive: [] })).toEqual({ ok: true, reservations: [] });
+    expect(checkMyReservations({ user: USER, userActive: [], released: [], since: SINCE })).toEqual({
+      ok: true,
+      reservations: [],
+      released: [],
+    });
   });
 
   test('RSV-7 取消・無断不使用・終了などが混ざっていても落とす', () => {
     const active = r({ start: T(11) });
     const past = PAST_STATES.map((status) => r({ status }));
-    expect(checkMyReservations({ user: USER, userActive: [...past, active] }).reservations).toEqual([active]);
+    expect(checkMyReservations({ user: USER, userActive: [...past, active], released: [], since: SINCE }).reservations).toEqual([
+      active,
+    ]);
   });
 
   test('RSV-7 user が null なら NOT_FOUND_USER', () => {
-    expect(checkMyReservations({ user: null, userActive: [] })).toEqual({ ok: false, code: 'NOT_FOUND_USER' });
+    expect(checkMyReservations({ user: null, userActive: [], released: [], since: SINCE })).toEqual({
+      ok: false,
+      code: 'NOT_FOUND_USER',
+    });
+  });
+});
+
+describe('VIW-6 確保を解かれた自分の予約（checkMyReservations の released）', () => {
+  const USER = { id: 1 };
+  const rel = (status, releasedAt, extra = {}) => ({ ...r({ status, ...extra }), released_at: releasedAt });
+  const releasedOf = (released) => checkMyReservations({ user: USER, userActive: [], released, since: SINCE }).released;
+
+  test('VIW-6 5つの終わりの状態（予約なしの利用で始めたものを含む）を released_at の新しい順に返す', () => {
+    const list = PAST_STATES.map((status, i) => rel(status, NOW - (i + 1) * 60 * MIN, { walkIn: i % 2 }));
+    expect(releasedOf(list)).toEqual([...list]);
+    expect(releasedOf([...list].reverse())).toEqual([...list]);
+  });
+
+  test('VIW-6 同じ released_at なら番号の大きい順', () => {
+    const a = rel('admin_cancelled', NOW - MIN, { id: 7 });
+    const b = rel('admin_cancelled', NOW - MIN, { id: 9 });
+    const c = rel('admin_cancelled', NOW - MIN, { id: 8 });
+    expect(releasedOf([a, b, c])).toEqual([b, c, a]);
+  });
+
+  test('VIW-6 秒を含む released_at（操作）と分の倍数のもの（自動の変化）が混ざっていても時刻の順', () => {
+    const auto = rel('no_show', NOW - 10 * MIN);
+    const op = rel('cancelled', NOW - 10 * MIN + 30_123);
+    const op2 = rel('finished', NOW - 10 * MIN - 1);
+    expect(releasedOf([op2, auto, op])).toEqual([op, auto, op2]);
+  });
+
+  test('VIW-6 released_at がちょうど since のものは返す（境界を含む）', () => {
+    const x = rel('cancelled', SINCE);
+    expect(releasedOf([x])).toEqual([x]);
+  });
+
+  test('VIW-6 released_at が since の1ミリ秒前のものは落とす', () => {
+    expect(releasedOf([rel('cancelled', SINCE - 1)])).toEqual([]);
+  });
+
+  test('VIW-6 released_at が null のもの（版 2 の前に解かれ、記録から埋められなかったもの）は落とす', () => {
+    expect(releasedOf([rel('finished', null)])).toEqual([]);
+  });
+
+  test.each(['reserved', 'in_use'])('VIW-6 %s のもの（store の誤りで混ざったとき）は落とす', (status) => {
+    expect(releasedOf([rel(status, NOW - MIN)])).toEqual([]);
+  });
+
+  test('VIW-6 released が空なら空の配列。要素はそのまま返す', () => {
+    expect(releasedOf([])).toEqual([]);
+    const x = { ...rel('no_show', NOW - MIN), device_name: 'PC1' };
+    expect(releasedOf([x])[0]).toBe(x);
   });
 });
 
