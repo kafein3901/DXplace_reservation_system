@@ -7,11 +7,12 @@
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-  <!-- 上の帯（screens.md 4.1）。認証の画面では隠す。画面のボタンは機能ごとの実装で足す -->
+  <!-- 上の帯（screens.md 4.1）。認証の画面では隠す -->
   <nav id="bar" hidden>
     <button type="button" data-screen="devices">機器</button>
     <button type="button" data-screen="reservations">予約の管理</button>
     <button type="button" data-screen="settings">数値</button>
+    <button type="button" data-screen="users">利用者の自己紹介</button>
     <button type="button" data-screen="admins">管理者</button>
     <button type="button" data-screen="shared-info">共有された情報</button>
     <button type="button" id="logout">認証を解く</button>
@@ -29,7 +30,7 @@
     </form>
   </section>
 
-  <!-- 機器（screens.md 4.3。MNG-1, MNG-2）。名前の欄に maxlength は付けない（コードポイントで数えるため） -->
+  <!-- 機器（screens.md 4.3。MNG-1, MNG-2, VIW-5）。名前の欄に maxlength は付けない（コードポイントで数えるため） -->
   <section id="screen-devices" hidden>
     <h1>機器</h1>
     <p class="message"></p>
@@ -37,6 +38,7 @@
       <label>名前 <input type="text" id="device-create-name" autocomplete="off"> 30文字まで</label>
       <button type="submit">追加する</button>
     </form>
+    <p>機器の URL を QR コードにして機器に貼ると、読んだ人がその機器の予約状況を開けます。QR コードは、このシステムの外の道具で作ってください。URL に秘密の値は入っていません。</p>
     <p id="device-empty" hidden>機器がありません。</p>
     <ul id="device-list" class="list"></ul>
     <!-- 名前の変更（一覧の下に1つだけ置く） -->
@@ -76,7 +78,21 @@
         <label>1件の予約の長さの上限 <input type="number" min="1" step="1"> 分</label>
         <button type="button">保存</button>
       </li>
+      <li data-key="released_days" data-label="確保を解かれた自分の予約を表示する期間">
+        <label>確保を解かれた自分の予約を表示する期間 <input type="number" min="1" step="1"> 日</label>
+        <button type="button">保存</button>
+        <p class="note">利用者の自分の予約の画面に出す範囲にだけ使います。予約のルールには影響しません。変更は、利用者が次に自分の予約を表示したときから使われます。</p>
+      </li>
     </ul>
+  </section>
+
+  <!-- 利用者の自己紹介（screens.md 4.8。USR-11, LOG-4） -->
+  <section id="screen-users" hidden>
+    <h1>利用者の自己紹介</h1>
+    <p class="message"></p>
+    <button type="button" id="users-refresh">最新にする</button>
+    <p id="users-empty" hidden>自己紹介を持つ利用者はいません。</p>
+    <ul id="users-list" class="list"></ul>
   </section>
 
   <!-- 管理者のアカウント（screens.md 4.6。ADM-2） -->

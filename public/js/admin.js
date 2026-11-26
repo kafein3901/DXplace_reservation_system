@@ -171,12 +171,16 @@ async function loadDevices() {
   deviceList.replaceChildren(...devices.map(deviceRow));
 }
 
-// 1行は名前と「名前の変更」「削除」のボタン。名前は textContent（SEC-1）
+// 1行は名前・機器の URL と「名前の変更」「削除」のボタン。名前は textContent（SEC-1）。
+// 機器の URL は配っている場所のオリジンから作り、写せるように文字で出す（<a> にしない。screens.md 4.3。VIW-5）
 function deviceRow(device) {
   const item = document.createElement('li');
   const name = document.createElement('span');
   name.className = 'name';
   name.textContent = device.name;
+  const url = document.createElement('span');
+  url.className = 'name url';
+  url.textContent = `${location.origin}/?device=${device.id}`;
 
   const rename = document.createElement('button');
   rename.type = 'button';
@@ -193,7 +197,7 @@ function deviceRow(device) {
   remove.textContent = '削除';
   remove.addEventListener('click', () => deleteDevice(device, remove));
 
-  item.append(name, rename, remove);
+  item.append(name, url, rename, remove);
   return item;
 }
 
@@ -381,7 +385,7 @@ manageRefresh.addEventListener('click', () => {
 // 数値（screens.md 4.5。RSV-25, RSV-26）。行は data-key（api.md 8.41 の項目の名前）と data-label（文に使う名前）を持つ
 const settingRows = [...document.querySelectorAll('#screen-settings [data-key]')];
 
-// 応答の3つの値で3つの欄をすべて入れ直す
+// 応答の4つの値で4つの欄をすべて入れ直す
 function fillSettings(values) {
   for (const row of settingRows) row.querySelector('input').value = String(values[row.dataset.key]);
 }
@@ -504,7 +508,7 @@ adminCreateForm.addEventListener('submit', async (event) => {
   adminCreateName.value = '';
   adminCreatePassword.value = '';
   // そろえた ID で認証することを示す（api.md 8.1）
-  setMessage('admins', `${result.data.display_name}を作成しました。ID は ${result.data.login_id} です`, 'success');
+  setMessage('admins', `${result.data.display_name}を作成しました。ID は ${result.data.login_id} です。`, 'success');
   loadAdmins();
 });
 
@@ -521,7 +525,7 @@ adminResetForm.addEventListener('submit', async (event) => {
   if (!result.ok) return showAdminError(result.code);
   const name = result.data.display_name;
   hideResetForm();
-  setMessage('admins', `${name}のパスワードを設定し直しました。${name}の認証はすべての端末で解けました`, 'success');
+  setMessage('admins', `${name}のパスワードを設定し直しました。${name}の認証はすべての端末で解けました。`, 'success');
   loadAdmins();
 });
 
@@ -540,13 +544,76 @@ async function deleteAdminAccount(target, self, button) {
   if (self) {
     setAdmin(null);
     show('login');
-    setMessage('login', '自分のアカウントを削除しました', 'success');
+    setMessage('login', '自分のアカウントを削除しました。', 'success');
     return;
   }
   if (resetting !== null && resetting.id === target.id) hideResetForm();
-  setMessage('admins', `${result.data.display_name}を削除しました`, 'success');
+  setMessage('admins', `${result.data.display_name}を削除しました。`, 'success');
   loadAdmins();
 }
+
+// ---- 利用者の自己紹介（screens.md 4.8。USR-11, LOG-4） ----
+
+const usersList = document.getElementById('users-list');
+const usersEmpty = document.getElementById('users-empty');
+
+// 一覧を取り直して描く（api.md 8.49）。並びは応答の順（利用者の番号の順）。文は消さない（screens.md 3.1）
+async function loadUsers() {
+  const result = await callApi('GET', '/api/admin/users');
+  if (!result.ok) return showError(result.code);
+  const { users } = result.data;
+  usersEmpty.hidden = users.length > 0;
+  usersList.replaceChildren(...users.map(userRow));
+}
+
+// 1行目は「生徒か教員か 学籍番号 名前（期生）」と「消す」ボタン、その下に本文。
+// 学籍番号・名前・本文は textContent（SEC-1）。本文は white-space: pre-wrap で改行だけを改行として見せる（screens.md 2.8）。
+// 学籍番号は、名前が重複しうるので消す相手を見分けるのに出す（api.md 8.49）
+function userRow(target) {
+  const item = document.createElement('li');
+  const text = document.createElement('span');
+  text.className = 'name';
+  const who = target.cohort === null ? target.name : `${target.name}（${target.cohort}期）`;
+  text.textContent = `${ROLE_LABELS[target.role]} ${target.student_id} ${who}`;
+
+  const remove = document.createElement('button');
+  remove.type = 'button';
+  remove.textContent = '消す';
+  remove.addEventListener('click', () => deleteIntro(target, remove));
+
+  const intro = document.createElement('p');
+  intro.className = 'intro';
+  intro.textContent = target.intro;
+
+  item.append(text, remove, intro);
+  return item;
+}
+
+// 消す（api.md 8.50）。管理者には本文を入れ直す手段がないので確かめる（screens.md 2.7）。
+// もともと持っていなかったときも成功する。NOT_FOUND_USER は文を出して一覧を取り直す
+async function deleteIntro(target, button) {
+  if (!confirm(`${target.name}（${target.student_id}）の自己紹介を消しますか？`)) return;
+  setMessage('users', '', null);
+  const result = await sendWith(button, `/api/admin/users/${target.id}/intro/delete`, {});
+  if (!result.ok) {
+    showError(result.code);
+    if (result.code === 'NOT_FOUND_USER') loadUsers();
+    return;
+  }
+  setMessage('users', `${result.data.name}（${result.data.student_id}）の自己紹介を消しました。`, 'success');
+  loadUsers();
+}
+
+const usersRefresh = document.getElementById('users-refresh');
+usersRefresh.addEventListener('click', async () => {
+  setMessage('users', '', null);
+  usersRefresh.disabled = true;
+  try {
+    await loadUsers();
+  } finally {
+    usersRefresh.disabled = false;
+  }
+});
 
 // 画面を出し、出すたびに取り直す画面なら取り直す（screens.md 4.1・3.1）
 function open(name) {
@@ -558,6 +625,8 @@ function open(name) {
     loadManageDevices();
   } else if (name === 'settings') {
     loadSettings();
+  } else if (name === 'users') {
+    loadUsers();
   } else if (name === 'admins') {
     hideResetForm();
     loadAdmins();
