@@ -1,8 +1,8 @@
 # ルールの判定
 
-- 状態：決定（2026-11-19 の詳細設計のレビューの後）
-- 日付：2026-11-19（2026-11-20 に USR-3・USR-7 の修正に合わせて 6.5 を直した。機器の実装で 6.7 の `checkDeviceRename` に新しい名前の引数を書き足した）
-- 関係する要件：USR-2〜USR-7, ADM-2, ADM-3, TIM-1〜TIM-4, TIM-6〜TIM-8, RSV-1〜RSV-27, VIW-1, VIW-2, MNG-1〜MNG-3, SEC-3, NFR-3, NFR-4, FUT-5
+- 状態：決定
+- 日付：2026-11-19
+- 関係する要件：USR-2〜USR-7, USR-11, ADM-2, ADM-3, TIM-1〜TIM-4, TIM-6〜TIM-8, RSV-1〜RSV-27, VIW-1, VIW-2, VIW-4, VIW-6, VIW-7, MNG-1〜MNG-3, LOG-1, LOG-4, SEC-3, NFR-3, NFR-4, FUT-5
 - 前提：[architecture.md](../basic/architecture.md)（手順 1〜7、`rules/` は純粋な関数）、[time-and-concurrency.md](../basic/time-and-concurrency.md)（`nowMin`、自動の変化の反映）、[domain-model.md](../basic/domain-model.md)（状態の移り方、数値の履歴）、[screens-and-api.md](../basic/screens-and-api.md) 7（コードは1つだけ返す）
 
 ここでは、`src/rules/` と `src/lib/`（入力の検証）の関数の形、確かめる順、自動の変化を反映する手順を決める。コードは書かず、関数の名前・引数・戻り値と判定の手順を文章と表で書く。
@@ -64,6 +64,7 @@
 | 件数の上限 | `nowMin` | RSV-4 |
 | 長さの上限 | `nowMin` | RSV-6 |
 | 猶予 | その予約の開始時刻 | RSV-26 |
+| 確保を解かれた自分の予約を表示する期間 | `nowMin`（表示する時点。6.21） | VIW-6, RSV-25 |
 
 store は数値の履歴を全件渡す（変更のたびに1行なので小さい）。
 
@@ -97,12 +98,21 @@ store は数値の履歴を全件渡す（変更のたびに1行なので小さ�
 
 | 対象 | 起きる時刻 | 移る先 | 要件 |
 | --- | --- | --- | --- |
-| 予約済 | `min(開始時刻 + settingAt(履歴, 猶予, 開始時刻), 終了時刻)` | 無断不使用 | RSV-13, RSV-16 |
+| 予約済 | `graceEndAt(予約, 履歴)`（下の 5.1.1） | 無断不使用 | RSV-13, RSV-16 |
 | 利用中 | 終了時刻 | 終了 | RSV-19 |
 
 - 起きる時刻が `nowMin` 以下のものだけを返す（「以下」で同じ時刻の操作より先になる。RSV-22）。
 - 返す1件は `{ 予約の番号, 移る先, 起きる時刻 }`。台帳はこの順に1件ずつ状態を変え、起きる時刻で記録する（RSV-21）。
 - 予約の状態だけを見て決め、他の予約には左右されない。FUT-5 でメンテナンスが加わったら、ここに変化の種類と同じ時刻での優先順を足す。
+
+#### 5.1.1 `graceEndAt(予約, 数値の履歴)`
+
+`src/rules/transitions.js` に置く。予約済の予約の猶予の終わり（猶予の終わりと終了時刻のうち早いほう）を返す。
+
+- 値は `min(start_at + settingAt(履歴, 'grace_minutes', start_at) × MINUTE_MS, end_at)`（RSV-13, RSV-16, RSV-26）。
+- 予約の状態は見ない。予約済に使うのは呼ぶ側が決める。
+- 使う場所は3つ：自動の変化（上の `dueTransitions`）、空きの一覧の `until`（6.20 の `deviceState`）、自分の予約の `deadline`（6.21 の `deadlineAt`）。猶予の終わりの式を1か所にだけ書き、表示と自動の変化が食い違わないようにする（5.3 の理由と同じ）。
+- FUT-5 で猶予をメンテナンスの終了から数える場合が加わったら、この関数に足す。3つの使う場所はそのまま変わる。
 
 ### 5.2 store が渡す予約
 
@@ -134,7 +144,11 @@ store は数値の履歴を全件渡す（変更のたびに1行なので小さ�
 | 予約状況 | VIW-1, VIW-2 | 済（6.9。api.md 8.24） |
 | 確保 | RSV-2〜RSV-6 | 済（6.10。api.md 8.25） |
 | 予約なしの利用 | RSV-17, RSV-20 | 済（6.11。api.md 8.27） |
-| 自分の予約 | RSV-7 | 済（6.12。api.md 8.29） |
+| 自分の予約（確保を解かれた予約を含む） | RSV-7, VIW-6 | 済（6.12。api.md 8.29） |
+| 自分の予約の残りの期限・確保を解かれた予約の期間 | VIW-6, VIW-7 | 済（6.21。api.md 8.29） |
+| 空きの一覧 | VIW-4, RSV-20 | 済（6.20。api.md 8.22） |
+| 自己紹介の入力の検証（`lib/`） | USR-11 | 済（6.18） |
+| 自己紹介の保存・管理者による削除・自己紹介を持つ利用者の一覧 | USR-11 | 済（6.19。api.md 8.15.5・8.49・8.50） |
 | 時間帯の変更 | RSV-9〜RSV-12 | 済（6.13。api.md 8.32） |
 | 取消 | RSV-8 | 済（6.12。api.md 8.30） |
 | 利用開始 | RSV-14〜RSV-16 | 済（6.14。api.md 8.34） |
@@ -143,10 +157,10 @@ store は数値の履歴を全件渡す（変更のたびに1行なので小さ�
 | 機器の追加・名前の変更・削除 | MNG-1, MNG-2 | 済（名前の検証は 6.6、判定は 6.7。api.md 8.18〜8.23） |
 | 管理者の作成・パスワードの設定し直し | ADM-2 | 済（6.1。保守用の API の設計で決め、管理者の画面からの操作も同じ関数を使う。api.md 8.1・8.2・8.45・8.46） |
 | 管理者の削除 | ADM-2 | 済（6.1。api.md 8.47） |
-| 数値の変更 | RSV-25, RSV-26 | 済（6.17。api.md 8.41〜8.43） |
+| 数値の変更 | RSV-25, RSV-26, VIW-6 | 済（6.17。api.md 8.41〜8.43） |
 | 管理者の入力の検証（`lib/`） | ADM-2, USR-5, SEC-3 | 済（6.2） |
 | 登録・ログイン・名前と期生の変更の入力の検証（`lib/`） | USR-3〜USR-6 | 済（名前 USR-5 と全角・大小のそろえ方は 6.2、生徒か教員か・学籍番号・期生は 6.4） |
-| 登録・ログイン・名前と期生の変更（いるか、置き換えるか） | USR-3, USR-7 | 済（6.5。api.md 8.15。2026-11-20 に USR-3・USR-7 の修正に合わせて分けた） |
+| 登録・ログイン・名前と期生の変更（いるか、置き換えるか） | USR-3, USR-7 | 済（6.5。api.md 8.15） |
 | 管理者の認証・管理者の証明・試行の上限 | ADM-2, SEC-3 | 済（6.3。試行の上限は利用の開始・保守用の API も同じ関数を使う） |
 | 利用の開始・利用者の証明 | USR-2, ADM-3, SEC-3 | 済（6.3 の `checkSharedInfo`・`checkUserSession`・`userCookie`。api.md 8.11〜8.13） |
 | 共有された情報の設定・変更 | ADM-3 | 済（判定なし。管理者の証明（6.3 の `checkAdminSession`）を通れば必ず受け付けるので、関数を作らない。値は 6.3 の `newToken`。api.md 8.9） |
@@ -254,7 +268,7 @@ store は数値の履歴を全件渡す（変更のたびに1行なので小さ�
 
 ### 6.4 利用者の入力の検証（`src/lib/`。USR-3〜USR-6）
 
-1.2 の形で返す。登録・ログイン・名前と期生の変更（api.md 8.15）と、利用者の操作の API の識別の組（api.md 8.16）で使う。名前は 6.2 の `validateName` を使う。
+1.2 の形で返す。登録・ログイン・名前と期生の変更・自己紹介の保存（api.md 8.15）と、利用者の操作の API の識別の組（api.md 8.16）で使う。名前は 6.2 の `validateName` を使う。
 
 | 関数 | 手順 | `value` | コード |
 | --- | --- | --- | --- |
@@ -524,13 +538,13 @@ store は数値の履歴を全件渡す（変更のたびに1行なので小さ�
 | RSV-17（件数） | 予約済・利用中が上限（3件）ある利用者でも受け付ける | ― |
 | RSV-27（`checkWalkIn` の順） | ― | `user` が `null` で機器も削除済み → `NOT_FOUND_USER`。過去かつ空いていない → `RULE_PAST`。長さ超えかつ空いていない → `RULE_LENGTH`。空いていないかつ後の予約とも重なる → `RULE_DEVICE_BUSY` |
 
-### 6.12 自分の予約・取消（`src/rules/reservations.js`。RSV-7, RSV-8）
+### 6.12 自分の予約・取消（`src/rules/reservations.js`。RSV-7, RSV-8, VIW-6）
 
 操作ごとの関数：
 
 | 関数 | 引数 |
 | --- | --- |
-| `checkMyReservations({ user, userActive })` | `user`：識別の組で引いた利用者（api.md 8.16。なければ `null`）。`userActive`：その利用者の予約済・利用中の全件（全機器。機器の名前を付けたもの。api.md 8.29） |
+| `checkMyReservations({ user, userActive, released, since })` | `user`：識別の組で引いた利用者（api.md 8.16。なければ `null`）。`userActive`：その利用者の予約済・利用中の全件（全機器。機器の名前を付けたもの。api.md 8.29）。`released`：store が `user_id = ? AND released_at >= since` で引いたその利用者の予約（機器の名前を付けたもの。状態では絞らない）。`since`：6.21 の `releasedRange` が返した期間の始まり |
 | `checkCancel({ user, reservation })` | `user`：同じ。`reservation`：store が番号で引いた予約（状態を問わない。なければ `null`） |
 
 `checkMyReservations`：
@@ -540,8 +554,9 @@ store は数値の履歴を全件渡す（変更のたびに1行なので小さ�
 | 1 | （`api/` が先に確かめる）`validateRole` → `validateStudentId` | `INPUT_ROLE`・`INPUT_STUDENT_ID` |
 | 2 | `user` が `null` でない | `NOT_FOUND_USER` |
 | ― | `userActive` のうち、状態が `reserved`・`in_use` のものを、開始時刻の順（同じなら番号の順）に並べる | ― |
+| ― | `released` のうち、状態が `cancelled`・`no_show`・`admin_cancelled`・`finished`・`admin_finished` のどれかで、`released_at` が `null` でなく `since` 以上のものを、`released_at` の新しい順（同じなら番号の大きい順）に並べる | ― |
 
-受け付けるときは `{ ok: true, reservations }` を返す。`reservations` は引数の要素をそのまま並べた配列（6.9 の `daySlots` と同じく、項目は選ばない）。
+受け付けるときは `{ ok: true, reservations, released }` を返す。どちらも引数の要素をそのまま並べた配列（6.9 の `daySlots` と同じく、項目は選ばない）。
 
 `checkCancel`：
 
@@ -554,11 +569,14 @@ store は数値の履歴を全件渡す（変更のたびに1行なので小さ�
 
 受け付けるときは `{ ok: true }` を返す（1.1 の「ルールで決まる値」はない）。
 
-- **予約なしの利用で始めたものも一覧に出す（RSV-7）。** RSV-1 で予約は予約なしの利用を含む。利用終了（RSV-18）と終了時刻の変更（RSV-10）をこの一覧から行うので、除くとその入口がなくなる（2026-11-19 に開発者が了承）。
-- **一覧でも状態を rules で確かめる。** store は予約済・利用中だけを引くが、一覧に出す状態（RSV-7「予約済・利用中」）は rules が決める（3、6.10 と同じ）。
+- **予約なしの利用で始めたものも一覧に出す（RSV-7, VIW-6）。** RSV-1 で予約は予約なしの利用を含む。利用終了（RSV-18）と終了時刻の変更（RSV-10）をこの一覧から行うので、除くとその入口がなくなる。確保を解かれた予約も、VIW-6 が予約なしの利用を含めるとしている。
+- **一覧でも状態を rules で確かめる。** store は予約済・利用中だけを引くが、一覧に出す状態（RSV-7「予約済・利用中」）は rules が決める（3、6.10 と同じ）。確保を解かれた予約も、store は期間で引くだけで、出す状態と期間の境界は rules が決める。
+- **期間の境界を含む（VIW-6、screens-and-api.md「要件の読み方」）。** `released_at` がちょうど `since` の予約は出す。store の条件（`released_at >= since`）は rules と同じ境界にし、rules が残すものを落とさない（3）。
+- **同じ `released_at` は番号の大きい順。** 機器の削除で同じ時刻に取り消された予約などの並びを1つに決める。新しい順に合わせ、後に作った予約を先に出す。
+- **`released_at` が `null` の解かれた予約は出さない。** 版 2 の前に解かれ、記録から埋められなかったもの（schema.md 5.1.1）。store の条件にも入らない。
 - **本人の予約でないときは、ないときと同じコード（2）。** 他の利用者の予約の番号を送っても、その予約があるかどうか・状態はわからない。状態の段 3 は本人の予約だとわかった後にだけ確かめる。
 - **猶予の中の予約済は取り消せる（RSV-8）。** 開始時刻を過ぎていても、状態が予約済なら受け付ける（domain-model.md「要件の読み方」）。猶予を過ぎた予約は反映した後には無断不使用なので、段 3 で断る（5.3、RSV-22。猶予の終わりがちょうど `nowMin` なら無断不使用が先）。
-- **すでに取消の予約、利用中の予約も `STATE_NOT_RESERVED`。** 2回目の取消を成功として返さない。結果の状態が取消とは限らず（無断不使用・管理者による取消もある）、何が起きたかが曖昧になるため（2026-11-19 に開発者が了承）。利用中の予約は利用終了（RSV-18）で終える。
+- **すでに取消の予約、利用中の予約も `STATE_NOT_RESERVED`。** 2回目の取消を成功として返さない。結果の状態が取消とは限らず（無断不使用・管理者による取消もある）、何が起きたかが曖昧になるため。利用中の予約は利用終了（RSV-18）で終える。
 - **削除した機器の予約は考えない。** 機器を削除すると予約済は管理者による取消になり、利用中があれば削除を断る（6.7）ので、予約済・利用中の予約の機器は必ず削除されていない。
 
 テストの観点（ルールの層）：
@@ -566,6 +584,7 @@ store は数値の履歴を全件渡す（変更のたびに1行なので小さ�
 | ID | 受け付ける | 断る |
 | --- | --- | --- |
 | RSV-7（`checkMyReservations`） | 予約済・利用中（予約なしの利用で始めたものを含む）を開始時刻の順に返す。同じ開始時刻なら番号の順。別の機器の予約も合わせて返す。`userActive` が空なら空の配列。取消・無断不使用・終了などが混ざっていても落とす | `user` が `null`（`NOT_FOUND_USER`） |
+| VIW-6（`checkMyReservations` の `released`） | 5つの終わりの状態（予約なしの利用で始めたものを含む）を `released_at` の新しい順に返す。同じ `released_at` なら番号の大きい順。`released_at` がちょうど `since` のものを返す（境界を含む）。秒を含む `released_at`（操作によるもの）と分の倍数のもの（自動の変化）が混ざっていても時刻の順。`released` が空なら空の配列 | `released_at` が `since` の1ミリ秒前のもの、`null` のもの、予約済・利用中のもの（store の誤りで混ざったとき）を落とす |
 | RSV-8（`checkCancel`） | 本人の予約済。開始時刻を過ぎた予約済（猶予の中） | `user` が `null`（`NOT_FOUND_USER`）。`reservation` が `null`、他の利用者の予約（`NOT_FOUND_RESERVATION`）。本人の利用中・取消・無断不使用・終了・管理者による取消・管理者による終了（`STATE_NOT_RESERVED`） |
 | RSV-27（`checkCancel` の順） | ― | `user` が `null` で予約も `null` → `NOT_FOUND_USER`。他の利用者の取消済みの予約 → `NOT_FOUND_RESERVATION`（`STATE_` にならない） |
 
@@ -774,18 +793,19 @@ store は数値の履歴を全件渡す（変更のたびに1行なので小さ�
 | MNG-3, TIM-4（`checkAdminFinish`） | 利用中 [9:00, 11:00) → `end` は 10:00。予約なしの利用で始めたもの（`walk_in = 1`）も同じ | `null`（`NOT_FOUND_RESERVATION`）。予約済・取消・無断不使用・終了・管理者による取消・管理者による終了（`STATE_NOT_IN_USE`） |
 | TIM-7（`checkAdminFinish`） | 利用中 [10:00, 11:00)（同じ分に始めた）→ `end` は 10:00（長さ0） | ― |
 
-### 6.17 数値の変更（`src/lib/`・`src/rules/settings.js`。RSV-25, RSV-26）
+### 6.17 数値の変更（`src/lib/`・`src/rules/settings.js`。RSV-25, RSV-26, VIW-6）
 
-数値の項目の一覧（`max_count`・`grace_minutes`・`max_length_minutes`。schema.md 2.4）は `src/rules/settings.js` に定数 `SETTING_KEYS` として1か所に置き、`api/` の共4（`key` が一覧のどれかか）と store が使う。
+数値の項目の一覧（`max_count`・`grace_minutes`・`max_length_minutes`・`released_days`。schema.md 2.4）は `src/rules/settings.js` に定数 `SETTING_KEYS` として1か所に置き、`api/` の共4（`key` が一覧のどれかか）と store が使う。
 
 段 1（`src/lib/`。1.2 の形）：
 
 | 関数 | 手順 | `value` | コード |
 | --- | --- | --- | --- |
-| `validateSettingValue(key, v)` | (1) `Number.isSafeInteger(v)` が真で、1以上か確かめる。(2) `key` が `grace_minutes`・`max_length_minutes`（分）なら、さらに `Number.isSafeInteger(v * 60000)` が真か確かめる | `v` | `INPUT_SETTING_VALUE` |
+| `validateSettingValue(key, v)` | (1) `Number.isSafeInteger(v)` が真で、1以上か確かめる。(2) `key` が `grace_minutes`・`max_length_minutes`（分）なら、さらに `Number.isSafeInteger(v * 60000)` が真か確かめる。`released_days`（日）なら、さらに `Number.isSafeInteger(v * 86400000)` が真か確かめる | `v` | `INPUT_SETTING_VALUE` |
 
 - **条件は要件の「1以上の整数」だけで、実用上の上限は置かない（RSV-25 の表）。** 上限を置くと要件にない条件になる。
-- **計算が正しく行える範囲を事実上の上限にする。** 件数は `Number.isSafeInteger` の範囲（6.4 の期生と同じ考え方）。分の2つは、ミリ秒に直して時刻に足す（5.1、6.10）ので、ミリ秒にしても正確に扱える範囲に限る。design-values.md には足さない（要件で「設計で定める」とされた値ではない）。
+- **計算が正しく行える範囲を事実上の上限にする。** 件数は `Number.isSafeInteger` の範囲（6.4 の期生と同じ考え方）。分の2つは、ミリ秒に直して時刻に足す（5.1、6.10）ので、ミリ秒にしても正確に扱える範囲に限る。日の `released_days` も、ミリ秒に直して現在時刻から引く（6.21 の `releasedRange`）ので同じく限る。design-values.md には足さない（要件で「設計で定める」とされた値ではない）。
+- **`released_days` の有効になる時刻も `nowMin`。** ほかの3つと同じ仕組み（下の `decideSettingChange`）を使う。表示する時点の値を引く（3.1）ので、変更した後の表示から使われる（RSV-25 の表の下の注）。
 - `v` が数値でないとき（文字列、`null`、ない）は、この関数より前の共4 で `INPUT_BODY` にする（api.md 8.42）。小数・0・負の数・範囲を超える数は、ここで `INPUT_SETTING_VALUE`。
 
 操作ごとの関数（`src/rules/settings.js`）：
@@ -795,7 +815,7 @@ store は数値の履歴を全件渡す（変更のたびに1行なので小さ�
 | `currentSettings(settings, nowMin)` | `settings`：数値の履歴の全件（3.1） |
 | `decideSettingChange({ settings, key, value, nowMin })` | `settings`：同じ。`key`：`SETTING_KEYS` のどれか（共4 で確かめ済み）。`value`：段 1 を通った値 |
 
-- `currentSettings` は `{ max_count, grace_minutes, max_length_minutes }` を返す。それぞれ `settingAt(settings, key, nowMin)`。判定はなく、`{ ok }` の形にしない（GET の応答を組むためだけの関数）。
+- `currentSettings` は `{ max_count, grace_minutes, max_length_minutes, released_days }` を返す。それぞれ `settingAt(settings, key, nowMin)`。判定はなく、`{ ok }` の形にしない（GET の応答を組むためだけの関数）。
 - `decideSettingChange` は段 2〜8 に当たる判定がなく、断らない。`{ ok: true, action, before }` を返す。`before` は `settingAt(settings, key, nowMin)`、`action` は `before === value` なら `unchanged`、違えば `change`。
 
 決めたことと理由：
@@ -810,10 +830,113 @@ store は数値の履歴を全件渡す（変更のたびに1行なので小さ�
 
 | ID | 受け付ける | 断る |
 | --- | --- | --- |
-| RSV-25（`validateSettingValue`、部品の層） | 1、3、`Number.MAX_SAFE_INTEGER`（`max_count`）、`Math.floor(Number.MAX_SAFE_INTEGER / 60000)`（分の2つ） | 0、−1、1.5、`NaN`、`Infinity`、`Number.MAX_SAFE_INTEGER + 1`（`max_count`）、`Math.floor(Number.MAX_SAFE_INTEGER / 60000) + 1`（分の2つ）。どれも `INPUT_SETTING_VALUE` |
-| RSV-25（`currentSettings`） | 初期データの3行だけなら 3・15・1440。変更の行があれば、`nowMin` の時点の値 | ― |
+| RSV-25（`validateSettingValue`、部品の層） | 1、3、`Number.MAX_SAFE_INTEGER`（`max_count`）、`Math.floor(Number.MAX_SAFE_INTEGER / 60000)`（分の2つ）、`Math.floor(Number.MAX_SAFE_INTEGER / 86400000)`（`released_days`） | 0、−1、1.5、`NaN`、`Infinity`、`Number.MAX_SAFE_INTEGER + 1`（`max_count`）、`Math.floor(Number.MAX_SAFE_INTEGER / 60000) + 1`（分の2つ）、`Math.floor(Number.MAX_SAFE_INTEGER / 86400000) + 1`（`released_days`）。どれも `INPUT_SETTING_VALUE` |
+| RSV-25（`currentSettings`） | 初期データの4行だけなら 3・15・1440・7。変更の行があれば、`nowMin` の時点の値 | ― |
 | RSV-25（`decideSettingChange`） | 違う値は `change` で `before` は今の値。同じ値は `unchanged` | ―（断らない） |
 | RSV-26（`decideSettingChange`） | `effective_at` がちょうど `nowMin` の行があれば、その値を `before` にする。同じ `effective_at` の行が2つなら、番号の大きい行の値 | ― |
+
+### 6.18 自己紹介の検証（`src/lib/validate.js`。USR-11）
+
+1.2 の形で返す。引数が文字列でないことはここでは扱わない（`api/` が共4 で `INPUT_BODY` にする。api.md 8.15.5）。
+
+| 関数 | 手順 | `value` | コード |
+| --- | --- | --- | --- |
+| `validateIntro(s)` | (1) 改行の CR LF（U+000D U+000A）と、単独の CR（U+000D）を LF（U+000A）にそろえる。(2) 前後の空白（`String.prototype.trim` の対象。改行・全角の空白を含む）を除く。(3) 除いた後の文字列に、LF 以外の制御文字（Unicode の Cc のうち U+000A 以外、U+2028、U+2029）が1つでもあれば断る。(4) 長さをコードポイントで数え、200 を超えれば断る。(5) 空の文字列なら `value` を `null` にする（削除） | 自己紹介の本文（LF にそろえ、前後の空白を除いた文字列）か、`null` | `INPUT_INTRO` |
+
+- **手順の順は、改行をそろえる → 前後を除く → 制御文字 → 長さ → 空。** 前後の空白を除いた後で制御文字を確かめるので、前後にあるタブなど（`trim` の対象）は除かれて受け付ける。途中にあるタブは断る。名前（6.2 の `validateName`）は前後を除く前に確かめるが、名前は改行も断るので、末尾の改行も断る必要があった。自己紹介は改行を含められる（USR-11）ので、貼り付けたときに付く前後の空白や改行を除いてから確かめる。
+- **U+2028・U+2029 は断る。** 改行として表示されうる文字だが、自己紹介の改行は LF に1つに決める。名前（6.2）で制御文字と同じ扱いにしている文字とそろえる。前後にあるものは `trim` で除かれる。
+- **文字はコードポイントで数える（USR-11、design-values.md）。** 名前と同じ数え方（6.2）。200 は前後の空白を除き、改行を LF にそろえた後の長さなので、CR LF の改行は1文字と数える。
+- **空なら削除（USR-11「前後の空白を除いて空になったものは、削除として扱う」）。** 空白や改行だけの入力も、手順 (2) で空になって削除になる。
+- **全角・半角や Unicode の正規化はしない。** 書式を解釈しない文字だけの文章として、入れたとおりに持つ（USR-11）。
+- **コードを `INPUT_NAME` と分ける。** 画面で「自己紹介は…」と出し分けるため（6.6 の `INPUT_DEVICE_NAME` と同じ理由）。
+
+テストの観点（部品の層）：
+
+| ID | 受け付ける | 断る |
+| --- | --- | --- |
+| USR-11（`validateIntro`） | 1文字・200文字（コードポイント）。途中に LF を含む。`a\r\nb` → `a\nb`、`a\rb` → `a\nb`（CR LF と CR はどちらも1文字）。前後の空白・全角の空白・改行・タブを除いた値を返す（前後に空白がある 200文字）。絵文字1つを1文字と数える。空・空白だけ・改行だけは `null` | 201文字、改行を LF にそろえて 201文字になるもの、途中のタブ・U+0000・U+0085・U+2028・U+2029・U+007F。どれも `INPUT_INTRO` |
+
+### 6.19 自己紹介の保存・管理者による削除・自己紹介を持つ利用者の一覧（`src/rules/users.js`。USR-11）
+
+| 関数 | 引数 | 戻り値 |
+| --- | --- | --- |
+| `decideIntroChange(existing, intro)` | `existing`：store が `(role, そろえた学籍番号)` で引いた `users` の行（なければ `null`）。`intro`：6.18 の `validateIntro` を通った値（文字列か `null`） | `existing` が `null` なら `NOT_FOUND_USER`（段 2）。でなければ `{ ok: true, action, before }`。`before` は `existing.intro`、`action` は下の表 |
+| `decideAdminIntroDelete(user)` | `user`：store がパスの `{id}` で引いた `users` の行（なければ `null`） | `user` が `null` なら `NOT_FOUND_USER`（段 2）。`user.intro` が `null` なら `{ ok: true, action: 'unchanged', before: null }`。でなければ `{ ok: true, action: 'delete', before: user.intro }` |
+| `usersWithIntro(users)` | `users`：store が引いた `users` の全件 | `intro` が `null` でない行を、番号の順に並べた配列（引数の要素をそのまま並べたもの）。判定はなく、`{ ok }` の形にしない |
+
+`decideIntroChange` の `action`：
+
+| `existing.intro` | `intro` | `action` | 記録（api.md 8.15.5） |
+| --- | --- | --- | --- |
+| `null` | `null` | `unchanged` | 書かない |
+| `null` | 文字列 | `register` | `user_intro_registered` |
+| 文字列 | 同じ文字列 | `unchanged` | 書かない |
+| 文字列 | 違う文字列 | `change` | `user_intro_changed` |
+| 文字列 | `null` | `delete` | `user_intro_deleted` |
+
+- **比べるのは `validateIntro` を通った後の値どうし。** 保存してある本文も同じ関数を通った値なので、改行の CR LF と LF の違いや前後の空白の違いは、同じ本文として `unchanged` になる。全角・半角の違いは別の本文（6.5 の名前と同じく、入れたとおりに置き換える）。
+- **持たないのに空を保存したときは `unchanged`。** 記録も書かない（名前・期生の変更の `unchanged` と同じ。6.5）。
+- **管理者による削除で、もともと持たないときも成功にする（`unchanged`）。** 何も書かず、記録もしない。同じ利用者の自己紹介を2人の管理者がほぼ同時に消したとき、後の管理者を断らないため（結果はどちらも「持たない」で同じ）。
+- **自己紹介を持つ利用者を選ぶのは rules。** store は `users` を全件渡す（480人までで小さい。NFR-3）。表示する利用者の選び方を SQL に入れない（3、6.9 の `daySlots` と同じ考え方）。
+- 本人の自己紹介かどうかは確かめない。識別の組は認証ではなく（PRE-1）、画面がログインしている利用者の組だけを送ることで「自分の分だけ」を満たす（screens-and-api.md 4、api.md 8.15.4 と同じ）。
+
+テストの観点（ルールの層）：
+
+| ID | 受け付ける | 断る |
+| --- | --- | --- |
+| USR-11（`decideIntroChange`） | 上の表の5つの組み合わせが、それぞれの `action` と `before` を返す。名前の全角と半角の違いは `change` | `existing` が `null`（`NOT_FOUND_USER`）。`intro` が `null` でも同じ |
+| USR-11（`decideAdminIntroDelete`） | 持つ利用者は `delete` で `before` が本文。持たない利用者は `unchanged` | `null`（`NOT_FOUND_USER`） |
+| USR-11（`usersWithIntro`） | 持つ利用者だけを番号の順に返す。だれも持たなければ空の配列。番号の順でない引数でも番号の順に並べる | ― |
+
+### 6.20 空きの一覧（`src/rules/view.js`。VIW-4, RSV-20）
+
+| 関数 | 引数 | 戻り値 |
+| --- | --- | --- |
+| `deviceState(deviceActive, nowMin, settings)` | `deviceActive`：1つの機器の確保中（予約済・利用中）の予約の全件。`settings`：数値の履歴の全件（3.1） | `{ state, until }`。下の表。`until` はミリ秒か `null`。判定はなく、`{ ok }` の形にしない |
+
+`deviceActive` のうち、状態が `reserved`・`in_use` で `start_at <= nowMin < end_at` のもの（現在時刻を含む確保。RSV-20、TIM-2）を「今の予約」とする。
+
+| 今の予約 | `state` | `until` |
+| --- | --- | --- |
+| ない | `free` | 状態が `reserved`・`in_use` で `start_at > nowMin` の予約のうち、最も早い `start_at`。なければ `null` |
+| 利用中が1件 | `in_use` | その予約の `end_at` |
+| 予約済が1件 | `reserved` | `graceEndAt(その予約, settings)`（5.1.1） |
+| 2件以上 | ― | バグとして例外を投げる（1.1。RSV-3 で同じ機器の確保中の予約は重ならない） |
+
+- **空いているかの判定は `checkVacant`（6.11）と同じ条件。** 現在時刻を含む確保中の予約がないことを空き（RSV-20）とする。予約なしの利用の判定と表示が食い違わないように、条件を同じにする（実装では、今の予約を選ぶ内部の関数を `checkVacant` と共通にしてよい）。
+- **自動の変化を反映した後のデータで作る（5.3）。** 今の予約が予約済なら、必ず猶予のうち（`nowMin < graceEndAt`）にある。猶予を過ぎた予約済はすでに無断不使用になっていて、今の予約にならない。このため `reserved` の `until` は必ず `nowMin` より後になる。
+- **`free` の `until` は次の確保の開始時刻（VIW-4）。** 日が違っても同じ値を返し、日付を付けるかは画面が決める（screens.md 3.8）。予約済も利用中も「確保されている時間帯」なので両方を見る。
+- **FUT-5 でメンテナンスが加わったら、** `state` に `maintenance` を足し、`free` の `until` を次の確保の開始と次のメンテナンスの開始のうち早いほうにする（screens-and-api.md 5）。
+- 機器ごとの予約に分けるのは `api/`（api.md 8.22）。番号で分けるだけで、判定ではない。
+
+テストの観点（ルールの層）。時刻は例として `nowMin` = 10:00、猶予は初期値（15分）：
+
+| ID | 確かめること |
+| --- | --- |
+| VIW-4（`free`） | 予約がない → `until` は `null`。予約済 [10:30, 11:00) と [12:00, 13:00) → `until` は 10:30。利用中 [9:00, 10:00)（ちょうど `nowMin` に終わる）と予約済 [10:01, 11:00) → `free`、`until` は 10:01。取消・終了などの予約は見ない。次の日の予約だけ → `until` はその開始時刻 |
+| VIW-4（`in_use`） | 利用中 [9:00, 11:00) → `in_use`、`until` は 11:00。予約なしの利用で始めたものも同じ |
+| VIW-4（`reserved`） | 予約済 [9:55, 11:00) → `reserved`、`until` は 10:10。予約済 [10:00, 10:05)（猶予より短い）→ `until` は 10:05。予約済 [10:00, 11:00)（ちょうど `nowMin` に始まる）→ `reserved`、`until` は 10:15。開始時刻の時点で猶予が 5分の履歴なら `until` は 10:05（RSV-26） |
+| RSV-3 | 今の予約が2件ある引数で例外を投げる |
+
+### 6.21 自分の予約の残りの期限・確保を解かれた予約の期間（`src/rules/view.js`。VIW-6, VIW-7）
+
+| 関数 | 引数 | 戻り値 |
+| --- | --- | --- |
+| `deadlineAt(reservation, settings)` | `reservation`：確保中の予約。`settings`：数値の履歴の全件 | 状態が `reserved` なら `graceEndAt(reservation, settings)`（5.1.1）、`in_use` なら `reservation.end_at`。ほかの状態ならバグとして例外を投げる |
+| `releasedRange(settings, nowMin)` | `settings`：同じ | `{ days, since }`。`days` は `settingAt(settings, 'released_days', nowMin)`、`since` は `nowMin − days × DAY_MS` |
+
+- **`deadline` は予約済でも開始前のものにも返す。** 値は「猶予の終わりと終了時刻のうち早いほう」で開始時刻によらず決まる（screens-and-api.md 5）。猶予の残りを出すのは開始時刻を過ぎたものだけで、それを決めるのは画面（screens.md 3.7.1）。
+- **`deadline` は自動の変化の起きる時刻と同じ。** 予約済は `dueTransitions`（5.1）の無断不使用の時刻、利用中は自動の終了の時刻と同じ値になる。残りが 0 になった時点で状態が変わる（VIW-7）ことが、この式の共有で守られる。
+- **期間は、秒を切り捨てた現在時刻から `日数 × 24時間` さかのぼった時刻以降（VIW-6、TIM-6、screens-and-api.md「要件の読み方」）。** 境界の `since` を含む（6.12）。日本に夏時間はないので、`日数 × DAY_MS` で日数分の24時間になる（time-and-concurrency.md 1）。日の区切り（0:00）にはそろえない。
+- **日数は表示する時点（`nowMin`）の値（3.1、RSV-25 の表の下の注）。** 変更した後の表示から使われる。
+- `days` は応答の `released_days` に入る（api.md 8.29）。画面は見出しの「N日以内」に使う。
+
+テストの観点（ルールの層）：
+
+| ID | 確かめること |
+| --- | --- |
+| VIW-7（`deadlineAt`） | 予約済 [10:00, 11:00) は 10:15（猶予 15分）。予約済 [10:00, 10:05) は 10:05。利用中 [9:00, 11:00) は 11:00。開始前の予約済 [13:00, 14:00) は 13:15。取消の予約で例外を投げる |
+| VIW-6（`releasedRange`） | 初期データだけなら `days` は 7、`since` は `nowMin − 7 × 86400000`。`released_days` を 1 に変えた履歴（`effective_at` が `nowMin` ちょうど）なら `days` は 1（「以下」で引く） |
 
 ## 7. 共通のテストの観点
 
@@ -821,6 +944,7 @@ store は数値の履歴を全件渡す（変更のたびに1行なので小さ�
 | --- | --- |
 | `settingAt` | 有効になる時刻がちょうど 時刻 の行を使う（RSV-26 の「同じ時刻なら変更後」）。直前の行を使う。同じ時刻の行が2つなら後の行 |
 | `dueTransitions` | 起きる時刻がちょうど `nowMin` なら返す、1分後なら返さない（RSV-22）。猶予が長さより長いときは終了時刻（RSV-16）。猶予は開始時刻の時点の値（RSV-26）。並びは時刻順、同じ時刻なら番号順 |
+| `graceEndAt` | 開始 + 猶予が終了より前なら開始 + 猶予、後なら終了時刻、同じならその時刻（RSV-13, RSV-16）。猶予は開始時刻の時点の値で、開始時刻より後に変えた値は使わない（RSV-26）。予約済の予約について、`dueTransitions` の無断不使用の時刻・`deviceState` の `until`・`deadlineAt` の値が同じになる |
 | 操作ごとの関数 | 2つ以上のルールに反する入力で、4 の順で先のコードを返す |
 
 テスト名は要件の ID で始める（testing-and-deploy.md 1「テストの名前」）。
@@ -864,6 +988,15 @@ store は数値の履歴を全件渡す（変更のたびに1行なので小さ�
 | 管理者による取消・終了を、利用者の `checkCancel`・`checkFinish` に「管理者なら段 2 を飛ばす」引数を足して兼ねる | 本人の確かめの有無が引数の値しだいになり、テストで両方の組み合わせを確かめることになる。関数が短いので分けたほうが読みやすい（6.16） |
 | 数値に実用上の上限（猶予は1440分までなど）を置く | 要件の条件は「1以上の整数」だけで、要件にない条件になる（6.17） |
 | 数値の値の型の誤り（文字列など）も `INPUT_SETTING_VALUE` にする | 値はどの項目でも必ず数値で、型の誤りは `INPUT_BODY` という決まり（error-codes.md 3.1）とそろえる。期生は要るかどうかが変わるので例外にした（6.4）が、ここでは当たらない（6.17） |
+| 猶予の終わりの式を、自動の変化・空きの一覧・自分の予約の期限のそれぞれに書く | 式が3か所に分かれ、食い違うと残りが 0 になっても状態が変わらない、などが起きる（5.1.1） |
+| 自己紹介の制御文字を、前後の空白を除く前に確かめる（名前と同じ順） | 貼り付けたときに末尾に付くタブなどで断られる。自己紹介は改行を含められるので、名前のように末尾の改行を断る理由がない（6.18） |
+| 自己紹介の U+2028・U+2029 を改行として受け付ける | 改行の表し方が LF と2通りになる。名前で断っている文字とそろわない（6.18） |
+| 自己紹介を持たないのに空を保存したとき、削除として記録する | 何も変わっていないのに記録が増える。名前・期生の変更の `unchanged` とそろわない（6.19） |
+| 管理者による削除で、もともと持たないときは `NOT_FOUND_USER` などで断る | 2人の管理者がほぼ同時に消したときに、後の管理者が断られる。結果は同じ「持たない」（6.19） |
+| 自己紹介を持つ利用者を store の SQL で選ぶ（`WHERE intro IS NOT NULL`） | 表示する利用者の選び方が SQL に入り、DB なしで確かめられない（3。6.19） |
+| 空きの一覧で、今の予約が2件あるときは利用中を優先する | RSV-3 により起きないデータで、起きたら別の誤りがある。黙って1件を選ぶと気づけない（6.20） |
+| 確保を解かれた予約の期間を、日の区切り（0:00）から数える | 要件の読み方は「現在から日数×24時間さかのぼった時刻以降」（screens-and-api.md「要件の読み方」。6.21） |
+| 確保を解かれた予約を store の SQL で並べ、期間でも絞って rules は受け取るだけにする | 期間の境界と並びの判定が SQL に入る。store は期間で多めに引き、rules が同じ境界で確かめて並べる（3。6.12） |
 
 ## 要件の読み方（確認済み）
 

@@ -2,7 +2,7 @@
 
 - 状態：決定
 - 日付：2026-11-19
-- 関係する要件：PRE-5, USR-2〜USR-7, ADM-2, ADM-3, TIM-3, TIM-5, TIM-7, RSV-1〜RSV-21, RSV-25, RSV-26, VIW-1, MNG-1〜MNG-3, LOG-1〜LOG-6, SEC-3, SEC-4, NFR-3, FUT-4, FUT-5
+- 関係する要件：PRE-5, USR-2〜USR-7, USR-11, ADM-2, ADM-3, TIM-3, TIM-5, TIM-7, RSV-1〜RSV-21, RSV-25, RSV-26, VIW-1, VIW-6, MNG-1〜MNG-3, LOG-1〜LOG-6, SEC-3, SEC-4, NFR-3, FUT-4, FUT-5
 - 前提：[domain-model.md](../basic/domain-model.md)（まとまりと状態）、[time-and-concurrency.md](../basic/time-and-concurrency.md) 1（時刻はミリ秒）、[auth.md](../basic/auth.md) 3, 4, 7（証明、ハッシュ、試行の制限）、[logging.md](../basic/logging.md)（記録の2つの表、索引、容量）、[architecture.md](../basic/architecture.md) 7（スキーマの版）、[testing-and-deploy.md](../basic/testing-and-deploy.md) 4（足す形だけで変える）、[rules.md](rules.md) 3, 5（store と rules の分担、自動の変化）
 
 ここでは、台帳の SQLite の表・列・値・索引、初期データ、スキーマの版の適用を決める。SQL は `src/store/` にだけ書く（architecture.md 4）。
@@ -28,7 +28,7 @@
 
 ## 2. 表
 
-### 2.1 `users`（利用者。USR-3〜USR-7）
+### 2.1 `users`（利用者。USR-3〜USR-7, USR-11）
 
 ```sql
 CREATE TABLE users (
@@ -38,6 +38,7 @@ CREATE TABLE users (
   name        TEXT    NOT NULL,   -- 現在の名前（USR-7）
   cohort      INTEGER,            -- 現在の期生。教員は NULL（USR-6）
   created_at  INTEGER NOT NULL,
+  intro       TEXT,               -- 現在の自己紹介（USR-11）。持たなければ NULL。版 2 で足す
   UNIQUE (role, student_id)
 ) STRICT;
 ```
@@ -45,6 +46,9 @@ CREATE TABLE users (
 - `student_id` は、全角を半角に、英字を小文字にそろえた形で持つ（USR-4。正規化は `src/lib/`）。先頭の0は残す。
 - 名前・期生を置き換えるときは行を上書きし、前の値は出来事の記録に残す（USR-7, LOG-1）。
 - `UNIQUE (role, student_id)` が、識別の組で引く索引を兼ねる。
+- `intro` は、`validateIntro`（rules.md 6.18）を通った後の本文（改行は LF、前後の空白を除いたもの）を持つ。空の文字列は入れない。自己紹介を持たないこと、削除したことは `NULL` だけで表す（「持たない」を空の文字列と `NULL` の2通りで表さないため）。
+- 自己紹介を保存・削除するときは行を上書きし、前の本文は出来事の記録に残す（USR-11, LOG-1, LOG-4）。
+- 表の定義は版 1 と版 2 を合わせた形で書く。版 2 は `ALTER TABLE … ADD COLUMN` で末尾に足すので、実際の列の並びも上のとおり `created_at` の後になる（5.1）。
 
 ### 2.2 `devices`（機器。MNG-1, MNG-2）
 
@@ -75,13 +79,15 @@ CREATE TABLE reservations (
   status      TEXT    NOT NULL,   -- 下の表
   cause       TEXT,               -- 管理者による取消・終了のときだけ
   walk_in     INTEGER NOT NULL,   -- 予約なしの利用で始めたら 1（RSV-17）
-  created_at  INTEGER NOT NULL    -- 実際の時刻（TIM-5）
+  created_at  INTEGER NOT NULL,   -- 実際の時刻（TIM-5）
+  released_at INTEGER             -- 確保を解かれた時刻（VIW-6）。確保中は NULL。版 2 で足す
 ) STRICT;
 
 CREATE INDEX reservations_status_start ON reservations (status, start_at);
 CREATE INDEX reservations_device_status ON reservations (device_id, status);
 CREATE INDEX reservations_user_status ON reservations (user_id, status);
 CREATE INDEX reservations_device_end ON reservations (device_id, end_at);
+CREATE INDEX reservations_user_released ON reservations (user_id, released_at);  -- 版 2 で足す
 ```
 
 `status` の値（RSV-1、domain-model.md 4.1）：
@@ -108,6 +114,13 @@ FUT-5 では `cause` に `maintenance` を足す。`CHECK` がないので表は
 - `walk_in` は作るときに決め、変えない（RSV-17「時間帯を変更した後も数えない」）。
 - 終了した予約の `end_at` は、利用した時間帯の終わりになる（domain-model.md 4）。予定していた終了時刻は記録からたどる。
 
+`released_at`（確保を解かれた時刻。domain-model.md 4、VIW-6）：
+
+- `reserved`・`in_use` から、ほかの5つの状態のどれかに移すときに、状態と同じ `UPDATE` で入れる。`reserved`・`in_use` の間は `NULL`。予約済から利用中に移すとき（利用開始）は入れない（確保は続いている）。
+- 値は、その状態の変化の記録（`events` の `reservation_status` の行）の `at` と同じ値にする。自動の変化（無断不使用・自動の終了）はルール上の時刻（分の倍数。RSV-21）、操作による変化（取消、利用終了、管理者による取消・終了、機器の削除による取消）は秒を含む操作の時刻（`now`。TIM-5）。
+- 書く経路は api.md 3.5（自動の変化）・8.21（機器の削除）・8.30（取消）・8.35（利用終了）・8.38（管理者による取消）・8.39（管理者による終了）の6つ。状態を移す経路を足すときは、必ずここにも足す。
+- 一度入れたら変えない（終わりの状態からは移らない。domain-model.md 4.1）。
+
 ### 2.4 `settings`（数値の履歴。RSV-25, RSV-26）
 
 ```sql
@@ -124,8 +137,10 @@ CREATE TABLE settings (
 | `max_count` | 件数の上限（RSV-4） | 件 | 3 |
 | `grace_minutes` | 猶予（RSV-13） | 分 | 15 |
 | `max_length_minutes` | 長さの上限（RSV-6） | 分 | 1440 |
+| `released_days` | 確保を解かれた自分の予約を表示する期間（VIW-6） | 日 | 7 |
 
 - 変更のたびに1行足し、上書きしない（domain-model.md 3）。同じ `effective_at` の行が複数あれば、`id` の大きい行が勝つ（rules.md 3.1）。
+- `released_days` は表示の範囲にだけ使い、ルールの判定には使わない（RSV-25 の表の下の注）。単位は、`…_minutes` と同じく名前の末尾で示す。
 - 変更のたびに1行なので小さく、索引は付けない。store は全件を渡す（rules.md 3.1）。
 
 ### 2.5 `admins`（管理者。ADM-2）
@@ -231,6 +246,7 @@ CREATE INDEX events_user_at ON events (user_id, at);
 | `reservation_time_changed` | 時間帯の変更（RSV-9, RSV-10。RSV-15 の前倒しは `reservation_status` に入れる。logging.md 2） | 予約・機器・利用者 | `before`・`after` に、それぞれ `start_at`・`end_at`（片方だけ変えても両方。時間帯の変更は api.md 8.32） |
 | `user_created` | 利用者を作った | 利用者 | `name`、`cohort` |
 | `user_renamed` | 名前・期生を置き換えた（USR-7） | 利用者 | `before`・`after` に、それぞれ `name`・`cohort`（片方だけ変わっても両方。api.md 8.15.1） |
+| `user_intro_registered`・`user_intro_changed`・`user_intro_deleted` | 自己紹介の登録・変更・削除（USR-11）。削除は利用者によるものと管理者によるものの両方 | 利用者 | `before`・`after` に前後の本文の文字列。持たない側は `null`（登録の `before`、削除の `after`）。api.md 8.15.5・8.50 |
 | `device_created`・`device_renamed`・`device_deleted` | 機器の追加・名前の変更・削除 | 機器 | 追加・削除は `name`。名前の変更は `before`・`after` に、それぞれ `name`（api.md 8.19〜8.21） |
 | `setting_changed` | 数値の変更（RSV-25） | なし | `key`、`before`・`after` に前後の `value`、`effective_at`（同じ値への変更は書かない。api.md 8.42） |
 | `admin_created`・`admin_deleted`・`admin_password_reset` | 管理者のアカウント | 管理者 | `login_id`、`display_name`。パスワードは入れない |
@@ -239,8 +255,9 @@ CREATE INDEX events_user_at ON events (user_id, at);
 
 - 予約の出来事には、その予約の `device_id` と `user_id` を必ず入れる（FUT-4。logging.md 2）。
 - `detail` の時刻はミリ秒の数値で入れる（SQL で日本時間に直せる。logging.md 6）。
+- 自己紹介の削除は、利用者によるもの（`actor_kind = 'user'`）と管理者によるもの（`actor_kind = 'admin'`、`actor_admin_id` は操作した管理者）を同じ `user_intro_deleted` にし、`actor_kind` で区別する（本人の終了と自動の終了を `actor_kind` で区別するのと同じ）。
 - 状態の変化を1つの `kind` にまとめ、どの状態へ移ったかは `detail` の `to` で区別する。LOG-3 の区別（取消・無断不使用・管理者による取消、終了・管理者による終了）は `to` の値で表せる。本人の操作による終了か自動による終了かは、`actor_kind` で区別する（domain-model.md 4.1）。
-- 状態の変化に伴う時刻の書き換えは、その `reservation_status` の1行に入れ、`reservation_time_changed` を別に書かない（1回の操作を1行にする。logging.md 2。2026-11-19 に利用開始の設計で決めた）。LOG-3 の「時間帯の変更（RSV-15 を含む）」は、`reservation_time_changed` と、`detail` に `start_at` を持つ `reservation_status` を合わせて引く。
+- 状態の変化に伴う時刻の書き換えは、その `reservation_status` の1行に入れ、`reservation_time_changed` を別に書かない（1回の操作を1行にする。logging.md 2）。LOG-3 の「時間帯の変更（RSV-15 を含む）」は、`reservation_time_changed` と、`detail` に `start_at` を持つ `reservation_status` を合わせて引く。
 - `detail` に入れる項目は `kind` ごとに決めた形だけにし、リクエストの本文をそのまま入れない（logging.md 3）。
 - `detail` の項目は足してよいが、すでに入れた項目の意味は変えない。
 
@@ -289,27 +306,31 @@ CREATE TABLE schema_migrations (
 
 | 索引 | 使う処理 | 条件 |
 | --- | --- | --- |
-| `reservations_status_start` | 自動の変化の反映（rules.md 5.2） | `status IN ('reserved', 'in_use') AND start_at <= nowMin` |
+| `reservations_status_start` | 自動の変化の反映（rules.md 5.2）、空きの一覧（api.md 8.22） | 自動の変化は `status IN ('reserved', 'in_use') AND start_at <= nowMin`。空きの一覧は `status IN ('reserved', 'in_use')`（全機器。開始時刻では絞らない） |
 | `reservations_device_status` | 確保・変更・予約なしの利用の重なり（RSV-3, RSV-20）、利用開始の前倒し（RSV-15）、管理者の一覧（MNG-3）、機器の削除（MNG-2） | `device_id = ? AND status IN ('reserved', 'in_use')` |
 | `reservations_user_status` | 件数（RSV-4）、自分の予約（RSV-7） | `user_id = ? AND status IN ('reserved', 'in_use')` |
+| `reservations_user_released` | 確保を解かれた自分の予約（VIW-6。api.md 8.29） | `user_id = ? AND released_at >= ?`（`?` は rules.md 6.21 の `releasedRange` が返す `since`） |
 | `reservations_device_end` | 予約状況の1日分（VIW-1） | `device_id = ? AND end_at >= 日の始まり AND start_at < 日の終わり`（状態では絞らない。api.md 8.24） |
 | `events_at`・`events_device_at`・`events_user_at` | FUT-4 の期間・機器・利用者での絞り込み（v0.1.0 では Data Studio の SQL。logging.md 6） | ― |
 
 - **予約状況は `end_at` で引く。** `start_at` で引くと、その日より前の、その機器の履歴をすべてたどる（5年で数万件）。`end_at >= 日の始まり` で引けば、その日にかかるものと先の予約だけを読む。長さの上限は変えられるので、`start_at` に下限を付けて絞る方法は使わない。
-- **`>` ではなく `>=`。** 長さ0の利用（TIM-7）を開始時刻を含む日に出すため（rules.md 6.9。2026-11-19 に予約状況の設計で直した）。終了がちょうど日の始まりの予約も引かれるが、rules の `daySlots` が落とす。
+- **`>` ではなく `>=`。** 長さ0の利用（TIM-7）を開始時刻を含む日に出すため（rules.md 6.9）。終了がちょうど日の始まりの予約も引かれるが、rules の `daySlots` が落とす。
 - **部分索引（`WHERE status IN …`）は使わない。** 索引は小さくなるが、SQL の条件を索引の定義と同じ形で書かないと使われず、引き継ぐ人が気づきにくい（PRE-5）。2.2 の `devices_name_current` は一意の制約のためのもので、検索の速さのためではない。
 - **書き込みの量。** 記録1件で、表と3つの索引の4行を書く。予約1件の確保から終了まで（記録3〜5件）で20行あまり。10倍の規模（予約200件/日）でも1日5,000行ほどで、10万行（logging.md 5）に収まる。
-- 索引が実際に使われることは、台帳の層のテストで `EXPLAIN QUERY PLAN` を見て確かめる（自動の変化の反映と予約状況の2つ）。基盤では、空の表で `reservations_status_start`（自動の変化の反映）と `reservations_device_end`（予約状況）が使われることを確かめた（2026-11-19、spike）。行が増えたときの選び方は、テストで行を入れて確かめる。
+- **確保を解かれた自分の予約は `(user_id, released_at)` で引く。** `reservations_user_status` で引くと、その利用者の5年分の履歴をすべて読む。`released_at >= since` で引けば、表示する期間のものだけを読む。確保中の予約は `released_at` が `NULL` なので、この条件に入らない。
+- **空きの一覧は、全機器の確保中の予約を1回で引く。** 機器ごとに引くと、機器の数だけ SQL を実行する。確保中の予約は先の予約だけで、NFR-3 の規模で小さい。
+- 索引が実際に使われることは、台帳の層のテストで `EXPLAIN QUERY PLAN` を見て確かめる（自動の変化の反映、予約状況、確保を解かれた自分の予約の3つ）。基盤では、空の表で `reservations_status_start`（自動の変化の反映）と `reservations_device_end`（予約状況）が使われることを確かめた（2026-11-19、spike）。行が増えたときの選び方は、テストで行を入れて確かめる。
 
 ## 4. 初期データ
 
-最初の版（下の 5 の版 1）で、表と一緒に `settings` の3行を入れる。
+`settings` に、数値ごとの初期値の行を入れる。版 1 で3行、版 2 で `released_days` の1行を入れる（下の 5）。
 
-| `key` | `value` | `effective_at` |
-| --- | --- | --- |
-| `max_count` | 3 | 0 |
-| `grace_minutes` | 15 | 0 |
-| `max_length_minutes` | 1440 | 0 |
+| `key` | `value` | `effective_at` | 入れる版 |
+| --- | --- | --- | --- |
+| `max_count` | 3 | 0 | 1 |
+| `grace_minutes` | 15 | 0 | 1 |
+| `max_length_minutes` | 1440 | 0 | 1 |
+| `released_days` | 7 | 0 | 2 |
 
 - `effective_at` を 0 にするのは、どの時刻で引いても値が必ず見つかるようにするため。`settingAt`（rules.md 3.1）に「値がない」場合の処理が要らなくなる。0 より前の時刻を引くことはない。
 - 機器・管理者・共有された情報は入れない。管理者は保守用の API で作り（ADM-2）、共有された情報は最初は未設定（ADM-3）。
@@ -318,7 +339,40 @@ CREATE TABLE schema_migrations (
 
 ### 5.1 置き場所
 
-`src/store/migrations.js` に、版の一覧を古い順に並べる。1つの版は「版の番号」と「実行する SQL の並び」の組。版 1 は、上の 2 の表と索引のすべてと、4 の初期データ。
+`src/store/migrations.js` に、版の一覧を古い順に並べる。1つの版は「版の番号」と「実行する SQL の並び」の組。
+
+| 版 | 中身 |
+| --- | --- |
+| 1 | 上の 2 の表と索引のうち、「版 2 で足す」と書いたもの以外のすべてと、4 の初期データの3行 |
+| 2 | 自己紹介（USR-11）と確保を解かれた自分の予約（VIW-6）のための列・索引・初期データ（下の 5.1.1） |
+
+#### 5.1.1 版 2
+
+次の SQL を、この順に1つのトランザクションで実行する（5.2 の 3）。
+
+```sql
+ALTER TABLE users ADD COLUMN intro TEXT;
+
+ALTER TABLE reservations ADD COLUMN released_at INTEGER;
+
+UPDATE reservations
+SET released_at = (
+  SELECT MAX(e.at) FROM events AS e
+  WHERE e.reservation_id = reservations.id
+    AND e.kind = 'reservation_status'
+    AND json_extract(e.detail, '$.to') = reservations.status
+)
+WHERE status NOT IN ('reserved', 'in_use');
+
+CREATE INDEX reservations_user_released ON reservations (user_id, released_at);
+
+INSERT INTO settings (key, value, effective_at) VALUES ('released_days', 7, 0);
+```
+
+- **既存の解かれた予約は、記録から埋める。** 予約の状態の変化の記録（`reservation_status`）のうち、移った先（`detail` の `to`）がその予約の今の状態と同じ行の `at` を入れる。その行の `at` は、自動の変化ならルール上の時刻、操作なら操作の時刻なので、2.3 の `released_at` の決まりと同じ値になる。終わりの状態からは移らないので、当てはまる行はふつう1つ。`MAX` は、万一2行あっても値を1つに決めるため。
+- **記録の行が見つからない予約は `NULL` のまま残る。** v0.1.0 のコードは、状態を移すたびに同じトランザクションで必ず記録を書いている（logging.md 2）ので、ふつうは起きない。`NULL` の予約は、確保を解かれた自分の予約の一覧に出ないだけで、ほかの処理に影響しない。
+- **`json_extract` は SQLite の組み込みの関数。** DO の SQLite で使えることは、版 1 の台帳に版 2 を適用するテスト（5.4）で確かめる。
+- 列を足すだけで、既存の列は変えない（5.3）。`intro` は全員 `NULL`（だれも自己紹介を持たない）から始まる。
 
 ### 5.2 適用の手順
 
@@ -331,7 +385,7 @@ CREATE TABLE schema_migrations (
 
 ### 5.3 変更の決まり
 
-- 版を足すときは、表・列・索引を足す SQL だけを書く。既存の列を消す、名前を変える、意味を変える SQL は書かない（testing-and-deploy.md 4、LOG-5）。
+- 版を足すときは、表・列・索引を足す SQL と、足した列を既存の行のために埋める SQL、足した数値の初期値の行を入れる SQL だけを書く。既存の列を消す、名前を変える、意味を変える SQL と、既存の列の値を書き換える SQL は書かない（testing-and-deploy.md 4、LOG-5）。
 - 適用済みの版の中身は書き換えない。直したいときは次の版を足す。
 - 列を足すときは、既存の行のために `NULL` を許すか、既定値を付ける。前の版のコードに戻したときも動くように、新しい列がなくても古いコードが読み書きできる形にする（testing-and-deploy.md 4）。
 
@@ -339,11 +393,13 @@ CREATE TABLE schema_migrations (
 
 | 観点 | 確かめること |
 | --- | --- |
-| 空の台帳から最新の版まで | すべての表と索引ができ、`settings` に初期値の3行が入り、`schema_migrations` に全部の版がある |
-| 1つ前の版から最新の版まで | 前の版の表と行が残ったまま、足りない版だけが適用される（版が1つの間は、版 1 を適用した台帳に何もしないことを確かめる） |
+| 空の台帳から最新の版まで | すべての表と索引ができ、`settings` に初期値の4行が入り、`schema_migrations` に全部の版（1 と 2）がある |
+| 1つ前の版から最新の版まで | 版 1 だけを適用し、利用者・機器・予約・記録の行をテストが入れた台帳に版 2 を適用すると、前の行が残ったまま版 2 だけが適用される。`users.intro` はすべて `NULL`。`reservations.released_at` は、予約済・利用中なら `NULL`、取消・無断不使用・終了・管理者による取消・管理者による終了なら、その状態へ移った `reservation_status` の行の `at`（自動の変化はルール上の時刻、操作は秒を含む時刻）。記録の行がない終わりの状態の予約は `NULL`。`settings` に `released_days` の行が1行足される |
+| 版 2 の取り消し | 版 2 の SQL の途中で例外が起きる版の一覧（テストが作る）を渡すと、列も索引も行も足されず、`schema_migrations` に版 2 がない |
 | 2回目の起動 | 何も適用しない（行が増えない） |
 | 外部キー | 存在しない機器・利用者の番号で予約を入れると断られる |
 | 索引 | 3 の最後の行のとおり |
+| 確保を解かれた時刻（VIW-6） | 版 2 の後、状態を移す6つの経路（2.3 の `released_at`）のそれぞれで `released_at` が記録の `at` と同じ値になり、利用開始では `NULL` のまま。台帳の層のテスト（api.md 8.31）で経路ごとに確かめる |
 
 テスト名は、関係する要件の ID か `SCHEMA` で始める（要件の ID がない仕組みのテストのため）。
 
@@ -365,3 +421,7 @@ CREATE TABLE schema_migrations (
 | 認証の失敗の行数を `COUNT(*)` で数えて消す | 失敗のたびに表全体を読む |
 | スキーマの版を `PRAGMA user_version` で持つ | いつ適用したかが残らない。DO で使えるかも確かめていない |
 | 初期値の `effective_at` を台帳を作った時刻にする | それより前の時刻を引いたときに値がなく、`settingAt` に例外の処理が要る |
+| 自己紹介を持たないことを空の文字列で表す（`intro TEXT NOT NULL DEFAULT ''`） | 空の文字列と「持たない」が同じ意味になり、自己紹介を持つ利用者を選ぶ条件が `NULL` と空の2通りになりうる。`NULL` だけで表す |
+| 確保を解かれた時刻を予約に持たず、記録の表から引く | ふだんの処理で記録の表を読まない決まり（logging.md 5）に反する。記録の表を利用者と種類で絞る索引も要る |
+| 既存の解かれた予約の `released_at` を `NULL` のまま残す | 版 2 を適用した直後に、表示する期間のうちに解かれた予約が一覧に出ない |
+| 既存の解かれた予約の `released_at` を、予約の `end_at` などから埋める | 取消や無断不使用の時刻は `end_at` と違う。記録の `at` なら 2.3 の決まりと同じ値になる |

@@ -1,8 +1,8 @@
 # API
 
-- 状態：決定（2026-11-19 の詳細設計のレビューの後）
-- 日付：2026-11-19（2026-11-20 に USR-3・USR-7 の修正に合わせて 8.15〜8.17 を直した。機器の実装で 8.20 の `checkDeviceRename` の引数を rules.md にそろえた）
-- 関係する要件：PRE-5, PRE-11, USR-1〜USR-7, ADM-1〜ADM-3, TIM-1〜TIM-7, RSV-2〜RSV-27, VIW-1〜VIW-3, MNG-1〜MNG-4, LOG-1〜LOG-5, SEC-2〜SEC-4, NFR-3, NFR-4, FUT-1, FUT-4
+- 状態：決定
+- 日付：2026-11-19
+- 関係する要件：PRE-5, PRE-11, USR-1〜USR-11, ADM-1〜ADM-3, TIM-1〜TIM-7, RSV-2〜RSV-27, VIW-1〜VIW-7, MNG-1〜MNG-4, LOG-1〜LOG-5, SEC-2〜SEC-4, NFR-3, NFR-4, FUT-1, FUT-4, FUT-5
 - 前提：[architecture.md](../basic/architecture.md) 1, 3, 4（Worker は渡すだけ、手順 1〜7）、[screens-and-api.md](../basic/screens-and-api.md) 4〜7（API の一覧、応答の形）、[auth.md](../basic/auth.md) 1, 3, 6, 7（入口の種類、Cookie と Origin、保守用の鍵、試行の制限）、[time-and-concurrency.md](../basic/time-and-concurrency.md) 2, 4（時刻を取る位置、`blockConcurrencyWhile`）、[error-codes.md](error-codes.md)、[schema.md](schema.md) 5（版の適用）
 
 ここでは、すべての API に共通の受け渡しの形、Worker と台帳の受け渡し、デプロイの直後の版の食い違いへの備え、保守用の API の `curl` 手順の形を決める。API ごとの入出力と返しうるコードは 8 に書く。
@@ -87,7 +87,7 @@ API は1つの表に並べる。1行が1つの API。
 
 1. store が、予約済・利用中のうち開始時刻が `nowMin` 以下の予約を引く（`reservations_status_start`。rules.md 5.2、schema.md 3）。数値の履歴の全件も引く。
 2. `dueTransitions(予約, 履歴, nowMin)`（rules.md 5.1）を呼ぶ。
-3. 返された順に1件ずつ、予約の `status` を移る先（`no_show`・`finished`）にする。`start_at`・`end_at`・`cause`・`walk_in` は変えない（RSV-16 の無断不使用も、RSV-19 の終了も、終了時刻はもとのまま）。
+3. 返された順に1件ずつ、予約の `status` を移る先（`no_show`・`finished`）にし、同じ `UPDATE` で `released_at` を起きる時刻（ルール上の時刻。下の 4 の `at` と同じ値。schema.md 2.3）にする。`start_at`・`end_at`・`cause`・`walk_in` は変えない（RSV-16 の無断不使用も、RSV-19 の終了も、終了時刻はもとのまま）。
 4. 1件ごとに `events` に1行書く。`at` は起きる時刻（ルール上の時刻。RSV-21）、`actor_kind = 'auto'`、`kind = 'reservation_status'`、`reservation_id`・`device_id`・`user_id` はその予約の値、`actor_admin_id`・`admin_id` は `NULL`、`detail` は `{"from": 前の状態, "to": 移る先}`（時刻を書き換えないので `start_at`・`end_at` は入れない。schema.md 2.9）。
 
 - 反映した結果は、その要求が後で断られても残る（各 API の「反映した自動の変化は残る」）。例外が起きたときだけ、`transactionSync` が取り消す（time-and-concurrency.md 4）。
@@ -213,7 +213,7 @@ API を変えるときの決まり：
 | 例外 | 処理の途中で例外が起きると 500 と `{ "ok": false }` を返し、表に何も書かれていない |
 | 時計 | 1つの要求で `clock()` が1回だけ呼ばれる |
 | 失敗の記録の上限（LOG-4, LOG-5） | `auth_failures` に行を足して番号が 10,001 になると番号 1 の行が消え、10,000 のときは消えない。ほかの表の行は変わらない（schema.md 2.10） |
-| 自動の変化 | 猶予を過ぎた予約済は `no_show`、終了時刻を過ぎた利用中は `finished` になり、`start_at`・`end_at` は変わらない。記録は `actor_kind = 'auto'`・`at` はルール上の時刻・`detail` は `from`・`to` だけ。同じ時刻の変化は予約の番号の順に書かれる。後で断られた要求でも残る（RSV-21, RSV-22） |
+| 自動の変化 | 猶予を過ぎた予約済は `no_show`、終了時刻を過ぎた利用中は `finished` になり、`start_at`・`end_at` は変わらない。`released_at` はルール上の時刻（記録の `at` と同じ値）。記録は `actor_kind = 'auto'`・`at` はルール上の時刻・`detail` は `from`・`to` だけ。同じ時刻の変化は予約の番号の順に書かれる。後で断られた要求でも残る（RSV-21, RSV-22） |
 
 テスト名は関係する要件の ID で始める。要件の ID がない仕組みのテストは `API` で始める（schema.md 5.4 の `SCHEMA` と同じ扱い）。
 
@@ -232,16 +232,17 @@ API を変えるときの決まり：
 | `POST /api/admin/login`、`GET /api/admin/me`、`POST /api/admin/logout`、管理者の API に共通の証明の確かめ方 | 管理者の認証（ADM-2） | 済（8.4〜8.8） |
 | `POST /api/admin/shared-info` | 共有された情報の設定・変更（ADM-3） | 済（8.9〜8.10） |
 | `POST /api/session`、`GET /api/session`、利用者の API に共通の証明の確かめ方 | 利用の開始（USR-2） | 済（8.11〜8.14） |
-| `POST /api/me/register`、`POST /api/me/login`、`POST /api/me/change`、利用者の操作の API に共通の利用者の引き方 | 登録・ログイン・名前と期生の変更（USR-3〜USR-7, LOG-1） | 済（8.15〜8.17。2026-11-20 に USR-3・USR-7 の修正に合わせて `POST /api/me` を3つに分けた） |
-| `GET /api/admin/devices`、`POST /api/admin/devices`、`POST /api/admin/devices/{id}/rename`、`…/delete`、`GET /api/devices` | 機器（MNG-1, MNG-2, VIW-1 の機器の一覧） | 済（8.18〜8.23） |
+| `POST /api/me/register`、`POST /api/me/login`、`POST /api/me/change`、`POST /api/me/intro`、利用者の操作の API に共通の利用者の引き方 | 登録・ログイン・名前と期生の変更・自己紹介の保存（USR-3〜USR-11, LOG-1） | 済（8.15〜8.17） |
+| `GET /api/admin/devices`、`POST /api/admin/devices`、`POST /api/admin/devices/{id}/rename`、`…/delete`、`GET /api/devices` | 機器（MNG-1, MNG-2, VIW-1 の機器の一覧、VIW-4 の空きの一覧） | 済（8.18〜8.23） |
 | `GET /api/devices/{id}/day`、`POST /api/reservations` | 予約状況・確保（VIW-1, VIW-2, RSV-2〜RSV-6） | 済（8.24〜8.26） |
 | `POST /api/walk-ins` | 予約なしの利用（RSV-17, RSV-20） | 済（8.27〜8.28） |
-| `POST /api/my/reservations`、`POST /api/reservations/{id}/cancel` | 自分の予約・取消（RSV-7, RSV-8） | 済（8.29〜8.31） |
+| `POST /api/my/reservations`、`POST /api/reservations/{id}/cancel` | 自分の予約・取消（RSV-7, RSV-8, VIW-6, VIW-7） | 済（8.29〜8.31） |
 | `POST /api/reservations/{id}/change` | 時間帯の変更（RSV-9〜RSV-12） | 済（8.32〜8.33） |
 | `POST /api/reservations/{id}/begin`、`…/finish` | 利用開始・利用終了（RSV-13〜RSV-16, RSV-18, RSV-19） | 済（8.34〜8.36） |
 | `GET /api/admin/devices/{id}/reservations`、`POST /api/admin/reservations/{id}/cancel`、`…/finish` | 予約の管理（MNG-3） | 済（8.37〜8.40） |
 | `GET /api/admin/settings`、`POST /api/admin/settings` | 数値の変更（RSV-25, RSV-26） | 済（8.41〜8.43） |
 | `GET /api/admin/admins`、`POST /api/admin/admins`、`POST /api/admin/admins/{id}/reset-password`、`…/delete` | 管理者のアカウント（ADM-2） | 済（8.44〜8.48） |
+| `GET /api/admin/users`、`POST /api/admin/users/{id}/intro/delete` | 利用者の自己紹介の管理（USR-11, LOG-4） | 済（8.49〜8.51） |
 
 ### 8.1 `POST /api/maint/admins`（管理者の作成。ADM-2）
 
@@ -576,7 +577,7 @@ SELECT id, login_id, display_name, deleted_at FROM admins ORDER BY id;
 
 ### 8.12 利用者の API に共通の証明の確かめ方（共3。USR-2, ADM-3）
 
-`GET /api/session` を除く利用者の API（登録・ログイン・名前と期生の変更、機器の一覧・予約状況、予約の操作）は、すべて次のように確かめる。
+`GET /api/session` を除く利用者の API（登録・ログイン・名前と期生の変更・自己紹介の保存、機器の一覧・予約状況、予約の操作）は、すべて次のように確かめる。
 
 1. 準備（3.3 の 2）：`readCookie(Cookie, '__Host-dxp_user')` で値を取り出す。`isTokenFormat` を通れば、その SHA-256 を求める。通らなければ、Cookie がないものとする（rules.md 6.3）。
 2. 共3：store がハッシュで `user_sessions` の行を引き、あわせて現在の共有された情報の版（`shared_infos` の最も大きい `id`。なければ `null`）を引く。`checkUserSession(行, 現在の版)` で判定する。Cookie がないときは行を `null` として渡す。
@@ -630,43 +631,48 @@ SELECT id, login_id, display_name, deleted_at FROM admins ORDER BY id;
 | LOG-4 | 成功しても `events` に行ができない。`auth_failures`・`user_sessions`・`events` のどの列にも、共有された情報の値・証明の値が入っていない（`user_sessions.token_hash` は証明の値の SHA-256） |
 | RSV-21 | 開始時刻＋猶予を過ぎた予約済の予約がある台帳で、利用の開始の成功、有効な証明での `POST`、`active: true` の `GET` を呼ぶと無断不使用になる。失敗と `active: false` では変わらない |
 
-### 8.15 登録・ログイン・名前と期生の変更（USR-3〜USR-7, LOG-1）
+### 8.15 登録・ログイン・名前と期生の変更・自己紹介の保存（USR-3〜USR-11, LOG-1）
 
-利用者として誰かを決める3つの API（screens-and-api.md 4）。2026-11-20 に要件の修正（USR-3・USR-7）に合わせて、それまでの `POST /api/me`（いなければ作り、いれば名前・期生を置き換える）を3つに分けた。`POST /api/me` は残さない。
+利用者として誰かを決める登録・ログインの2つの API と、本人の情報を変える名前・期生の変更と自己紹介の保存の2つの API（screens-and-api.md 4）。この節では、この4つを「4つ」と呼ぶ。`POST /api/me`（いなければ作り、いれば名前・期生を置き換える）は残さない。
 
-#### 8.15.1 3つに共通のこと
+#### 8.15.1 4つに共通のこと
 
-- 経路の表（3.3）では、3つとも認証の種類は「利用者」、包むかは「包まない」（PBKDF2 がない）。
-- 処理の形は3つとも同じ：準備（本文を読む。利用者の Cookie の値のハッシュを求める。8.12 の 1）→ `clock()` → 共2（`Origin`）→ 共3（8.12 の 2）→ 共4 → 段 1 → `transactionSync` の中で、自動の変化を反映し（rules.md 5）、store が `(role, そろえた学籍番号)` で `users` の行を引き（なければ `null`）、rules.md 6.5 の関数で判定して書く → 成功を返す（`Set-Cookie` で利用者の Cookie の期限を延ばす。8.12）。
+- 経路の表（3.3）では、4つとも認証の種類は「利用者」、包むかは「包まない」（PBKDF2 がない）。
+- 処理の形は4つとも同じ：準備（本文を読む。利用者の Cookie の値のハッシュを求める。8.12 の 1）→ `clock()` → 共2（`Origin`）→ 共3（8.12 の 2）→ 共4 → 段 1 → `transactionSync` の中で、自動の変化を反映し（rules.md 5）、store が `(role, そろえた学籍番号)` で `users` の行を引き（なければ `null`）、rules.md 6.5・6.19 の関数で判定して書く → 成功を返す（`Set-Cookie` で利用者の Cookie の期限を延ばす。8.12）。
 - **段 1 で断るときは何も書かない。** 自動の変化も反映しない（8.1 と同じ。応答に予約の情報を含まず、次の要求で反映されるので RSV-21 に反しない）。名前の誤りで断った要求で、期生だけが置き換わることもない。
 - **段 2・段 8 で断るとき（`NOT_FOUND_USER`・`RULE_USER_DUPLICATE`）は、自動の変化だけを反映する。** ほかの API の段 2 以降の断り方と同じ（rules.md 4。反映は判定の前）。
-- **名前・期生を受け取るのは登録と変更だけ。** ログインは送られても読まない（知らない項目として無視する。2）。名前・期生を置き換えるのは変更だけ（USR-7、screens-and-api.md「要件の読み方」）。
+- **名前・期生を受け取るのは登録と変更だけ。** ログインと自己紹介の保存は送られても読まない（知らない項目として無視する。2）。名前・期生を置き換えるのは変更だけ（USR-7、screens-and-api.md「要件の読み方」）。
+- **自己紹介を受け取るのは自己紹介の保存だけ。** 登録・ログイン・変更は `intro` が送られても読まない。登録で作った利用者は自己紹介を持たない（`intro` は `NULL`。登録の画面に自己紹介の欄はない。screens-and-api.md 2）。
 - **ほぼ同時の操作（RSV-23）。** 共2 の後から書き込みの終わりまでに `await` がないので、包まなくても割り込まれない。`users` の `UNIQUE (role, student_id)`（schema.md 2.1）は最後の守り。
 - **端末ごとに利用者を覚えない（USR-3）。** 証明の行と利用者を結びつけない。画面は応答を変数に持つだけ。
 
-応答の `data`（3つとも同じ形）：
+応答の `data`（4つとも同じ形）：
 
 | 項目 | 内容 |
 | --- | --- |
-| `id` | 利用者の内部の番号（`users.id`）。v0.1.0 の画面は使わない（screens-and-api.md 5） |
+| `id` | 利用者の内部の番号（`users.id`）。いまの画面は使わない（screens-and-api.md 5） |
 | `role` | 生徒か教員か |
-| `student_id` | そろえた後の学籍番号。画面はこの値を以後の操作の識別の組に使う |
+| `student_id` | そろえた後の学籍番号。画面はこの値を以後の操作の識別の組に使い、覚えさせるときは端末に置く（screens.md 2.10） |
 | `name` | 現在の名前（前後の空白を除いた値）。変更では置き換えた後の値 |
 | `cohort` | 現在の期生。教員は `null` |
+| `intro` | 現在の自己紹介の本文（改行は LF）。持たなければ `null`。自己紹介の保存では保存・削除した後の値 |
 
-- **ログインの応答にも名前・期生を入れる**（2026-11-20 に開発者が決定）。画面が変更の欄に今の値を入れておくためと、上の帯に操作する人を出すため（screens.md 3.1）。名前・期生はどのみち予約状況で全員に見える（VIW-1）ので、学籍番号を知っている人に新しく漏れるものはない。3つの応答を同じ形にすると、画面は利用者の変数を1つの書き方で作れる。
+- **ログインの応答にも名前・期生・自己紹介を入れる。** 画面が自分の情報の欄に今の値を入れておくため、上の帯に操作する人を出すため（USR-9。screens.md 3.1）、覚えた端末で名前などをそのつどサーバから得るため（USR-8）。名前・期生・自己紹介はどのみち予約状況で全員に見える（VIW-2）ので、学籍番号を知っている人に新しく漏れるものはない。4つの応答を同じ形にすると、画面は利用者の変数を1つの書き方で作れる。
 
-記録（`events`。LOG-1, USR-7）：
+記録（`events`。LOG-1, USR-7, USR-11）：
 
 | API | 場合 | `kind` | `detail` |
 | --- | --- | --- | --- |
 | 登録 | 作った | `user_created` | `{"name": …, "cohort": …}` |
 | 変更 | 置き換えた（`rename`） | `user_renamed` | `{"before": {"name": …, "cohort": …}, "after": {"name": …, "cohort": …}}` |
+| 自己紹介の保存 | 登録（`register`） | `user_intro_registered` | `{"before": null, "after": 本文}` |
+| 自己紹介の保存 | 変更（`change`） | `user_intro_changed` | `{"before": 前の本文, "after": 本文}` |
+| 自己紹介の保存 | 削除（`delete`） | `user_intro_deleted` | `{"before": 前の本文, "after": null}` |
 
-- どちらも `at` は `clock()` の時刻（切り捨てない。TIM-5）、`actor_kind = 'user'`、`user_id` はその利用者の番号、ほかの番号の列は `NULL`。
-- `user_renamed` では、片方だけが変わったときも名前と期生の両方の前後を入れる。1件だけ見れば、その時点の名前・期生がわかるようにするため。
+- どれも `at` は `clock()` の時刻（切り捨てない。TIM-5）、`actor_kind = 'user'`、`user_id` はその利用者の番号、ほかの番号の列は `NULL`。
+- `user_renamed` では、片方だけが変わったときも名前と期生の両方の前後を入れる。1件だけ見れば、その時点の名前・期生がわかるようにするため。自己紹介も、1件で前後の本文がわかる形にする（削除した本文も記録に残る。USR-11）。
 - 学籍番号は `detail` に入れない（`user_id` から `users` を引けばわかる）。
-- ログイン、変更の `unchanged`、断った要求では書かない（反映した自動の変化は記録する。logging.md 2）。
+- ログイン、変更・自己紹介の保存の `unchanged`、断った要求では書かない（反映した自動の変化は記録する。logging.md 2）。
 
 #### 8.15.2 `POST /api/me/register`（登録。USR-3〜USR-7）
 
@@ -687,7 +693,7 @@ SELECT id, login_id, display_name, deleted_at FROM admins ORDER BY id;
 2. 段 1：`validateRole` → `validateStudentId` → `validateName` → `validateCohort` の順に確かめる（rules.md 6.2, 6.4）。画面の入力欄の並びと同じにする。
 3. `transactionSync` の中で、行を引いて `checkUserRegister(行)`（rules.md 6.5）で判定する。
    - 断ったら `RULE_USER_DUPLICATE`（段 8）を返す。行は変えない。
-   - 通ったら `users` に1行足し（`created_at` は `clock()` の時刻）、記録 `user_created` を書く。応答は足した行。
+   - 通ったら `users` に1行足し（`created_at` は `clock()` の時刻、`intro` は `NULL`）、記録 `user_created` を書く。応答は足した行（`intro` は `null`）。
 
 - **すでにいる利用者は、送られた名前・期生が同じでも違っても断る**（USR-3「すでにいる利用者は登録できない」）。同じなら成功にする案は採らない。成功と同じ文を出すと、学籍番号が他の利用者と同じことに気づけない。断った後は、画面がログインへ案内する（screens.md 3.3）。
 - **他の利用者の組を登録しようとしたことは見分けない。** 識別の組は認証ではない（PRE-1）。
@@ -781,9 +787,57 @@ SELECT id, login_id, display_name, deleted_at FROM admins ORDER BY id;
 | 8 | `INPUT_COHORT` | 1 |
 | 9 | `NOT_FOUND_USER` | 2 |
 
+#### 8.15.5 `POST /api/me/intro`（自己紹介の保存。USR-10, USR-11, LOG-1）
+
+自分の情報の画面で、自己紹介のフォームを決定したときに呼ぶ。本文が空でなければ保存し（登録・変更）、前後の空白を除いて空なら削除する。自己紹介を変えるのはこの API と管理者による削除（8.50）だけ。
+
+要求の本文：
+
+| 項目 | 型 | 省略 | 内容 |
+| --- | --- | --- | --- |
+| `role` | 文字列 | できない | ログインしている利用者の生徒か教員か（8.15.4 と同じ） |
+| `student_id` | 文字列 | できない | ログインしている利用者の学籍番号（8.15.4 と同じ） |
+| `intro` | 文字列 | できない | 自己紹介の本文。改行（LF・CR LF・CR）を含めてよい。削除するときは空の文字列（空白・改行だけでもよい）を送る |
+
+処理（8.15.1 の形のうち、この API のもの）：
+
+1. 共4：本文が JSON のオブジェクトで、`role`・`student_id`・`intro` が文字列であること。
+2. 段 1：`validateRole` → `validateStudentId` → `validateIntro`（rules.md 6.4, 6.18）。
+3. `transactionSync` の中で、行を引いて `decideIntroChange(行, 段 1 の intro の value)`（rules.md 6.19）で判定する。
+   - 断ったら `NOT_FOUND_USER`（段 2）を返す。
+   - `register`・`change`：その行の `intro` を段 1 の値で上書きし、記録を書く（8.15.1 の表）。
+   - `delete`：その行の `intro` を `NULL` にし、記録 `user_intro_deleted` を書く。
+   - `unchanged`：何も書かない。
+   - 応答は書いた後の行（`unchanged` ならその行）。
+
+決めたことと理由：
+
+- **確かめる順は名前・期生の変更（8.15.4）と同じ。** 識別の組を先に、その API の項目（ここでは `intro`）を後に確かめる（8.16 の 2）。
+- **削除は空の文字列で送る。** `null` を送ると共4 の `INPUT_BODY` になる。画面は入力欄の値をそのまま送るので、欄を空にして決定すれば削除になる（USR-11「前後の空白を除いて空になったものは、削除として扱う」）。削除のための別の API を作らない。
+- **長い本文。** 本文の上限は 16 KiB（2）なので、200文字（日本語で約600バイト）を大きく超えて貼り付けた本文も、16 KiB までなら読んで `INPUT_INTRO` で断る。16 KiB を超えれば `INPUT_BODY`。
+- **自分の分だけ（USR-11）。** 識別の組はログインしている利用者のものを送る。台帳は、送られた組がその端末でログインした利用者のものかを見分けない（8.15.4 と同じ。PRE-1）。
+- **ほぼ同時の操作（RSV-23）。** 共2 の後から書き込みの終わりまでに `await` がないので、割り込まれない。同じ利用者の自己紹介を2つ同時に保存すると、後に処理された要求の値が残り、後の記録の `before` は先の値になる。
+
+応答の `data`：8.15.1 の形。`intro` は保存した本文（前後の空白を除き、改行を LF にそろえた値）、削除したなら `null`。画面はこの値で欄を入れ直す。
+
+返しうるコード（確かめる順）：
+
+| 順 | コード | 段 |
+| --- | --- | --- |
+| 1 | `NOT_FOUND_API` | 共1 |
+| 2 | `AUTH_ORIGIN` | 共2 |
+| 3 | `AUTH_REQUIRED`・`AUTH_REVOKED` | 共3 |
+| 4 | `INPUT_BODY` | 共4 |
+| 5 | `INPUT_ROLE` | 1 |
+| 6 | `INPUT_STUDENT_ID` | 1 |
+| 7 | `INPUT_INTRO` | 1 |
+| 8 | `NOT_FOUND_USER` | 2 |
+
+記録：8.15.1 の表。
+
 ### 8.16 利用者の操作の API に共通の利用者の引き方（USR-3, USR-4, USR-7）
 
-予約の確保・予約なしの利用・自分の予約・取消・時間帯の変更・利用開始・利用終了の API（登録・ログイン・名前と期生の変更（8.15）と予約状況・機器の一覧を除く利用者の API）は、すべて次のように利用者を引く。
+予約の確保・予約なしの利用・自分の予約・取消・時間帯の変更・利用開始・利用終了の API（登録・ログイン・名前と期生の変更・自己紹介の保存（8.15）と予約状況・機器の一覧を除く利用者の API）は、すべて次のように利用者を引く。
 
 要求の本文に、識別の組を必ず入れる。
 
@@ -800,11 +854,18 @@ SELECT id, login_id, display_name, deleted_at FROM admins ORDER BY id;
 - **記録の `user_id` は、ここで引いた利用者の番号にする。** 予約の出来事では、予約の `user_id` と同じになる（本人の予約しか操作できないため。schema.md 2.9）。
 - 操作ごとの関数での確かめ方は、それぞれの機能の設計で rules.md 6 に書く。
 
-### 8.17 台帳の層のテストの観点（登録・ログイン・名前と期生の変更）
+### 8.17 台帳の層のテストの観点（登録・ログイン・名前と期生の変更・自己紹介の保存）
 
 | ID | 確かめること |
 | --- | --- |
-| USR-3 | 登録：生徒で呼ぶと `users` に1行でき、応答の `data` が `id`・`role`・そろえた `student_id`・前後の空白を除いた `name`・`cohort` になる。教員では `cohort` が `null` |
+| USR-3 | 登録：生徒で呼ぶと `users` に1行でき、応答の `data` が `id`・`role`・そろえた `student_id`・前後の空白を除いた `name`・`cohort`・`intro`（`null`）になる。教員では `cohort` が `null`。本文に `intro` を入れても読まず、`users.intro` は `NULL` |
+| USR-8, USR-11 | ログイン・変更の応答の `intro` が、保存してある自己紹介の本文（なければ `null`）。ログイン・変更の本文に `intro` を入れても読まず、行が変わらない |
+| USR-11 | 自己紹介の保存：持たない利用者が保存すると `users.intro` が本文になり、`user_intro_registered` が1行でき、`detail` が `{"before":null,"after":本文}`。別の本文で保存すると `user_intro_changed`（`before` が前の本文）。空の文字列・空白と改行だけで保存すると `users.intro` が `NULL` になり、`user_intro_deleted`（`after` が `null`）。応答の `intro` がそれぞれ本文・本文・`null` |
+| USR-11 | 自己紹介の保存：同じ本文で保存すると、行も `events` も変わらない。前後に空白を足した本文、改行を CR LF にした本文も同じ本文として変わらない。持たない利用者が空を保存しても変わらない |
+| USR-11 | 自己紹介の保存：`a\r\nb` は `a\nb` で保存される。前後の空白・改行は除かれる。200文字（コードポイント）は成功、201文字・途中のタブは `INPUT_INTRO`（400）で、行も `events` も変わらず、自動の変化も反映されない |
+| USR-11 | 自己紹介の保存：`intro` がない・数値・`null` なら `INPUT_BODY`。登録していない組では `NOT_FOUND_USER`。名前・期生を本文に入れても読まず、名前・期生は変わらない |
+| LOG-1 | 自己紹介の記録は `actor_kind = 'user'`、`user_id` は対象の利用者、`at` は秒を切り捨てていない時刻、`detail` に学籍番号が入っていない |
+| RSV-23 | 同じ利用者の自己紹介を違う本文で2つ同時に保存すると、残る本文は後に処理された要求の値で、記録は2行（2行目の `before` が1行目の `after`） |
 | USR-3 | 登録：すでにいる組で呼ぶと、名前・期生が同じでも違っても `RULE_USER_DUPLICATE`（409）で、行も `events` も変わらない |
 | USR-3 | ログイン：登録した組で呼ぶと、応答の `data` が登録の応答と同じ値になる。`users` も `events` も変わらない。本文に `name`・`cohort` を入れても読まず、行が変わらない |
 | USR-3 | ログイン：登録していない組では `NOT_FOUND_USER`（404）で、`users` も `events` も変わらない |
@@ -816,12 +877,12 @@ SELECT id, login_id, display_name, deleted_at FROM admins ORDER BY id;
 | USR-7 | 変更：登録していない組では `NOT_FOUND_USER` で、行ができない |
 | USR-7 | 変更：段 1 で断った要求（名前は正しく期生が誤りなど）では、名前も置き換わらない |
 | LOG-1 | 登録の記録は `user_created`、変更の記録は `user_renamed`。どちらも `actor_kind` は `user`、`user_id` は対象の利用者、`at` は秒を切り捨てていない時刻。`detail` に学籍番号が入っていない |
-| ADM-3 | 共有された情報を設定し直すと、前の版で始めた証明で3つとも `AUTH_REVOKED` になる（8.14 から回したもの）。`Set-Cookie` が付かず、表が変わらない |
+| ADM-3 | 共有された情報を設定し直すと、前の版で始めた証明で4つとも `AUTH_REVOKED` になる（8.14 から回したもの）。`Set-Cookie` が付かず、表が変わらない |
 | USR-2 | Cookie がないと `AUTH_REQUIRED`。本文が壊れていて Cookie もないと `AUTH_REQUIRED`（認証が先）。`Origin` がないと `AUTH_ORIGIN` |
 | USR-2 | 段 1・段 2・段 8 で断る応答（`INPUT_*`・`NOT_FOUND_USER`・`RULE_USER_DUPLICATE`）にも、受け取った値と同じ `Set-Cookie` が付く |
 | RSV-23 | 同じ組で2つ同時に登録すると、行は1つで、片方が成功し、もう片方は `RULE_USER_DUPLICATE`。`user_created` は1行 |
 | RSV-23 | 同じ組で違う名前の変更を2つ同時に送ると、`user_renamed` が2行でき、残る名前は後に処理された要求の値 |
-| RSV-21 | 開始時刻＋猶予を過ぎた予約済の予約がある台帳で、登録・ログイン・変更（`unchanged` を含む）が成功すると無断不使用になる。`NOT_FOUND_USER`・`RULE_USER_DUPLICATE` で断ったときもなる。段 1 で断ったときは変わらない |
+| RSV-21 | 開始時刻＋猶予を過ぎた予約済の予約がある台帳で、登録・ログイン・変更・自己紹介の保存（`unchanged` を含む）が成功すると無断不使用になる。`NOT_FOUND_USER`・`RULE_USER_DUPLICATE` で断ったときもなる。段 1 で断ったときは変わらない |
 
 8.16 の共通の引き方での `NOT_FOUND_USER` は、それを使う最初の API（予約の確保）のテストで確かめる（8.26）。ログイン・変更の `NOT_FOUND_USER` は上の表で確かめる。
 
@@ -929,7 +990,7 @@ SELECT id, login_id, display_name, deleted_at FROM admins ORDER BY id;
    2. store が `{id}` の機器の行を削除した行も含めて引き（なければ `null`）、その機器の予約済・利用中の予約を全件引く（`reservations_device_status`。schema.md 3）。
    3. `checkDeviceDelete(機器, 予約の一覧)`（rules.md 6.7）。断られたら、そのコードを返す。
    4. 機器の `deleted_at` に 2 の時刻を書き、記録 `device_deleted` を書く。
-   5. `cancel` の予約を番号の順に1件ずつ、`status = 'admin_cancelled'`・`cause = 'device_deleted'` にし、1件ごとに記録 `reservation_status` を書く。
+   5. `cancel` の予約を番号の順に1件ずつ、`status = 'admin_cancelled'`・`cause = 'device_deleted'`・`released_at` を 2 の時刻（記録の `at` と同じ。schema.md 2.3）にし、1件ごとに記録 `reservation_status` を書く。
 5. 成功を返す。
 
 - **利用中があれば何も変えない（MNG-2）。** 4.3 で断るので、予約済の予約も取り消されない。
@@ -950,20 +1011,41 @@ SELECT id, login_id, display_name, deleted_at FROM admins ORDER BY id;
 | 機器の削除 | `device_deleted` | `device_id` | `{"name": 削除の時点の名前}` |
 | 予約済の取消（1件ごと） | `reservation_status` | `reservation_id`・`device_id`・`user_id`（その予約の値） | `{"from": "reserved", "to": "admin_cancelled", "cause": "device_deleted"}` |
 
-### 8.22 `GET /api/devices`（利用者の機器の一覧。VIW-1）
+### 8.22 `GET /api/devices`（利用者の機器の一覧・空きの一覧。VIW-1, VIW-4, RSV-20）
 
-利用者の画面で、予約状況・確保・予約なしの利用の機器の選択肢に使う。経路の表では、認証の種類は「利用者」、包むかは「包まない」。識別の組は受け取らない（見るだけで、利用者として操作しない。screens-and-api.md 5 の予約状況と同じ考え方）。
+利用者の画面で、空きの一覧と、予約状況・確保・予約なしの利用の機器の選択肢に使う。経路の表では、認証の種類は「利用者」、包むかは「包まない」。識別の組は受け取らない（見るだけで、利用者として操作しない。screens-and-api.md 5 の予約状況と同じ考え方）。
 
-処理：準備（8.12 の 1）→ `clock()` で現在時刻を取り、`nowMin = floorMinute(now)` → 共3（8.12 の 2）→ `transactionSync` の中で自動の変化を反映し、store が削除していない機器を番号の順に引く → 成功を返す（`Set-Cookie` で期限を延ばす。8.12）。
+処理：
+
+1. 準備（8.12 の 1）。
+2. `clock()` で現在時刻を取り、`nowMin = floorMinute(now)`。
+3. 共3（8.12 の 2）。`GET` なので共2・共4 はない。段 1 に当たるものはない。
+4. `transactionSync` の中で：
+   1. 自動の変化を反映する（rules.md 5）。
+   2. store が引く：削除していない機器（番号の順）、数値の履歴の全件、確保中の予約の全件（全機器。`status IN ('reserved', 'in_use')`。`reservations_status_start`。schema.md 3）。
+   3. 機器ごとに、その機器の `device_id` を持つ予約を分け、`deviceState(その機器の予約, nowMin, 履歴)`（rules.md 6.20）を呼ぶ。
+5. 成功を返す（`Set-Cookie` で期限を延ばす。8.12）。
 
 応答の `data`：
 
 | 項目 | 内容 |
 | --- | --- |
-| `devices` | 8.18 と同じ形（1つは `{ id, name }`）。管理者の一覧と同じ中身で、学籍番号などの利用者の情報は含まない |
+| `devices` | 削除していない機器の配列。番号の順（作った順。機器の順番は10章で除かれている）。1つは下の表 |
 | `now` | 台帳の現在時刻（`formatDateTime(nowMin)`。8.24 と同じ） |
 
-- **`now` を返す（2026-11-19 に screens.md 3 の設計で足した）。** 予約状況（8.24）は `date` を送らないと呼べないが、`now` はその応答で初めて得られる。画面は予約状況を出す前に必ずこの一覧を呼ぶので、ここで今日の日を決め、端末の時計を読まずに済む（TIM-1、screens.md 2.8）。管理者の一覧（8.18）には足さない（管理者の画面は日を使わない）。
+`devices` の1つ：
+
+| 項目 | 内容 |
+| --- | --- |
+| `id`・`name` | 機器の番号と現在の名前（8.18 と同じ） |
+| `state` | `free`（空いている）・`reserved`（現在時刻を含む予約済の予約がある。猶予のうち）・`in_use`（現在時刻を含む利用中の予約がある）のどれか（rules.md 6.20） |
+| `until` | いつまでか（`formatDateTime` の値）。`free` は次の確保の開始時刻で、なければ `null`。`reserved` は猶予の終わりと終了時刻のうち早いほう、`in_use` は終了時刻 |
+
+- **`now` を返す。** 予約状況（8.24）は `date` を送らないと呼べないが、`now` はその応答で初めて得られる。画面は予約状況を出す前に必ずこの一覧を呼ぶので、ここで今日の日を決め、端末の時計を読まずに済む（TIM-1、screens.md 2.8）。空きの一覧でも、`until` が今日かどうか（日付を付けるか）を `now` から決める（screens.md 3.8）。管理者の一覧（8.18）には足さない（管理者の画面は日を使わない）。
+- **空きの一覧のための API を別に作らない（screens-and-api.md 5）。** 画面は予約状況を出す前にもこの一覧を呼ぶので、要求の数が増えない（NFR-2）。
+- **だれが使っているかは返さない。** 空きの一覧には出さないため（screens-and-api.md 2）。利用者の番号・名前・学籍番号は入れない（VIW-2）。
+- **猶予の終わりは rules の1つの関数で求める**（rules.md 5.1.1 の `graceEndAt`）。自動の変化の時刻と同じ値なので、`reserved` の `until` を過ぎた後に呼ぶと、その機器は無断不使用を反映した後の状態で返る。
+- **`state` の値は足すだけにする。** FUT-5 でメンテナンスが加わったら `maintenance` を足す（5 の決まり。古い画面は知らない値を受けたら汎用の表示にする。screens.md 3.8）。
 
 返しうるコード（確かめる順）：`NOT_FOUND_API` → `AUTH_REQUIRED` → `AUTH_REVOKED`。
 
@@ -977,13 +1059,17 @@ SELECT id, login_id, display_name, deleted_at FROM admins ORDER BY id;
 | --- | --- |
 | MNG-1 | 追加すると `devices` に1行でき（名前は前後の空白を除いた値、`deleted_at` は `NULL`）、応答の `data` がその値になる。`GET /api/admin/devices`・`GET /api/devices` に番号の順で出る |
 | TIM-1 | `GET /api/devices` の `now` が、差し替えた時計の時刻の秒を切り捨てた日本時間の `YYYY-MM-DDTHH:mm`（例：UTC 15:00:59 → 翌日の `00:00`） |
+| VIW-4 | 時計 10:00:30 で、予約のない機器は `state: "free"`・`until: null`。10:30 に始まる予約済だけがある機器は `free`・`until` が `…T10:30`。次の日の予約だけがある機器は、`until` がその日の開始時刻 |
+| VIW-4 | 利用中 [9:00, 11:00) の機器は `in_use`・`until` が `…T11:00`。予約済 [9:55, 11:00) の機器は `reserved`・`until` が `…T10:10`（猶予 15分）。予約済 [10:00, 10:05) は `until` が `…T10:05` |
+| VIW-4, RSV-22 | 予約済 [9:45, 11:00) の機器は、10:00 に呼ぶと無断不使用を反映した後なので `free`（次の予約がなければ `until: null`）。終了時刻がちょうど 10:00 の利用中の機器も `free` |
+| VIW-4 | 機器の並びは番号の順。1つの項目が `id`・`name`・`state`・`until` だけで、利用者の番号・名前・学籍番号を含まない。削除した機器は出ない |
 | MNG-1 | 同じ名前（前後の空白だけ違うものを含む）の追加は `RULE_DEVICE_NAME_DUPLICATE`（409）で、行が増えない。大文字と小文字、全角と半角だけが違う名前は追加できる |
 | MNG-1 | 削除した機器と同じ名前は追加できる。名前の変更でも、削除した機器の名前に変えられる |
 | MNG-1 | 名前を変えると行が上書きされ、`device_renamed` の `before`・`after` が前後の名前。ほかの機器の名前への変更は `RULE_DEVICE_NAME_DUPLICATE`。今と同じ名前への変更は成功し、`events` が増えない |
 | MNG-1 | 名前が空白だけ、31文字、改行入りなら `INPUT_DEVICE_NAME`（400）で、表が変わらない |
 | MNG-1 | ない番号、削除した機器の名前の変更・削除は `NOT_FOUND_DEVICE`（404） |
 | MNG-1 | 削除した機器は2つの一覧に出ない。`devices` の行は残り、`name` は削除の時点の名前 |
-| MNG-2 | 予約済の予約が2件ある機器を削除すると、2件とも `admin_cancelled`・`cause = 'device_deleted'` になり、`start_at`・`end_at` は変わらない。ほかの機器の予約は変わらない。終了・取消などの予約は変わらない |
+| MNG-2 | 予約済の予約が2件ある機器を削除すると、2件とも `admin_cancelled`・`cause = 'device_deleted'`・`released_at` が削除の時刻（秒を切り捨てない）になり、`start_at`・`end_at` は変わらない。ほかの機器の予約は変わらない。終了・取消などの予約は変わらない |
 | MNG-2 | 利用中の予約がある機器の削除は `RULE_DEVICE_IN_USE`（409）で、機器も予約済の予約も変わらず、`events` が増えない（反映した自動の変化の記録を除く） |
 | MNG-2 | 終了時刻がちょうど `nowMin` の利用中の予約は、削除の前に終了になり（記録は自動・終了時刻）、削除できる（RSV-22） |
 | MNG-2 | 開始時刻＋猶予を過ぎた予約済の予約は、削除の前に無断不使用になり、管理者による取消にならない |
@@ -1016,7 +1102,7 @@ SELECT id, login_id, display_name, deleted_at FROM admins ORDER BY id;
 5. `transactionSync` の中で：
    1. 自動の変化を反映する（rules.md 5）。
    2. store が `{id}` の機器を削除した行も含めて引く（なければ `null`）。`checkDeviceActive`（rules.md 6.9）。断られたら、そのコードを返す（反映した自動の変化は残る。8.19）。
-   3. store が、その機器の予約を `device_id = ? AND end_at >= dayStart AND start_at < dayEnd` で引き（`reservations_device_end`。schema.md 3）、`users` を結合して `name`・`cohort` を付ける。状態では絞らない。
+   3. store が、その機器の予約を `device_id = ? AND end_at >= dayStart AND start_at < dayEnd` で引き（`reservations_device_end`。schema.md 3）、`users` を結合して `name`・`cohort`・`intro` を付ける。状態では絞らない。
    4. `daySlots(予約, dayStart, dayEnd)`（rules.md 6.9）で、表示する予約を選んで並べる。
 6. 成功を返す（`Set-Cookie` で期限を延ばす。8.12）。
 
@@ -1025,7 +1111,8 @@ SELECT id, login_id, display_name, deleted_at FROM admins ORDER BY id;
 - **SQL の条件は `end_at >= dayStart`。** 長さ0の利用を開始時刻を含む日に出す（rules.md 6.9）ため、`>` ではなく `>=` にする。終了がちょうど日の始まりの予約（長さが正）も引かれるが、`daySlots` が落とす。`daySlots` が残すものを落とさない絞り方（rules.md 3）。
 - **状態は SQL で絞らない。** VIW-1 の「表示する状態」は判定なので rules に置く（rules.md 3）。その日にかかる予約だけなので、取消などを含めても NFR-3 の規模で小さい（1日20件、10倍でも200件）。先の予約も `end_at >= dayStart` に入るが、その機器の未来の予約だけで、履歴はたどらない。
 - **応答の項目は `api/` が選ぶ（VIW-2）。** 下の表の項目だけを入れ、`users.student_id`・`role` は SQL でも引かない。
-- **名前・期生は現在の値（USR-7）。** 予約は利用者の番号だけを持ち、表示のたびに `users` から引く（domain-model.md）。
+- **名前・期生・自己紹介は現在の値（USR-7, USR-11）。** 予約は利用者の番号だけを持ち、表示のたびに `users` から引く（domain-model.md 2）。
+- **自己紹介は時間帯ごとに入れる。** 同じ利用者の時間帯が1日に何件もあれば同じ本文が繰り返されるが、1日の時間帯は NFR-3 の規模で20件ほどで、本文は200文字までなので小さい。利用者ごとにまとめた表を別に返す形にすると、画面でつなぎ合わせる処理が要る（screens-and-api.md の採らなかった案の、内部の番号だけを返す案と同じ理由）。
 - **段 1 で断るときは何も書かない。** 自動の変化も反映しない（8.15.1 と同じ）。
 - **削除した機器は `NOT_FOUND_DEVICE`。** 8.22 の一覧に出ない機器で、画面は一覧を読み直す（screens.md）。削除の時点の予約は、記録と予約の行に残る（LOG-2）。
 
@@ -1043,9 +1130,10 @@ SELECT id, login_id, display_name, deleted_at FROM admins ORDER BY id;
 | --- | --- |
 | `start`・`end` | `formatDateTime` の値。日をまたいでも切らない（画面が切って描く）。終了・管理者による終了では、利用した時間帯の終わり（schema.md 2.3） |
 | `status` | `reserved`・`in_use`・`finished`・`admin_finished` のどれか（schema.md 2.3 の値）。画面は前の2つを確保済み、後の2つを利用があった時間帯として区別して描く（VIW-1） |
-| `user_id` | 利用者の内部の番号。v0.1.0 の画面は使わない（screens-and-api.md 5） |
+| `user_id` | 利用者の内部の番号。いまの画面は使わない（screens-and-api.md 5） |
 | `name` | その利用者の現在の名前（VIW-2） |
 | `cohort` | その利用者の現在の期生。教員は `null`（VIW-2「生徒は期生も」） |
+| `intro` | その利用者の現在の自己紹介の本文（改行は LF）。持たなければ `null`（VIW-2、USR-11） |
 
 - 学籍番号・生徒か教員か・予約の番号・予約なしの利用で始めたかは入れない。VIW-2 で学籍番号を除くほかは、要件の表示に要らないため。空きは返さない（rules.md 6.9）。
 - 予約がなければ `slots` は空の配列。
@@ -1136,6 +1224,7 @@ SELECT id, login_id, display_name, deleted_at FROM admins ORDER BY id;
 | RSV-21 | 段 2 以降で断った確保と予約状況でも、反映した自動の変化が残る。段 1 で断ったときは変わらない |
 | VIW-1 | 予約状況に、予約済・利用中・終了・管理者による終了が開始時刻の順で出て、取消・無断不使用・管理者による取消は出ない。終了は利用した時間帯の終わりで出る。日をまたぐ予約は両方の日に出る。長さ0の終了は開始時刻を含む日にだけ出る。0:00 に終わる予約は次の日に出ない |
 | VIW-2 | 予約状況の応答の本文（JSON の文字列）に、どの利用者の学籍番号も含まれない。`name`・`cohort` は現在の値（`POST /api/me/change` で置き換えた後は新しい名前） |
+| VIW-2, USR-11 | 予約状況の `intro` が、その利用者の現在の自己紹介（改行を含む本文はそのまま LF で）。持たない利用者は `null`。`POST /api/me/intro` で削除した後は `null`、管理者が消した後も `null` |
 | VIW-1 | `now` が `formatDateTime(nowMin)`。`date` がない、`2026-11-31` なら `INPUT_DATE`（400）。ない機器・削除した機器は `NOT_FOUND_DEVICE` |
 | VIW-1 | 予約状況の SQL を `EXPLAIN QUERY PLAN` で見ると `reservations_device_end` を使う（schema.md 3） |
 | USR-2 | 予約状況・確保は、Cookie がないと `AUTH_REQUIRED`。管理者の Cookie だけでも `AUTH_REQUIRED`（ADM-1）。確保で `Origin` がないと `AUTH_ORIGIN`。予約状況（`GET`）は `Origin` を確かめない |
@@ -1226,9 +1315,9 @@ SELECT id, login_id, display_name, deleted_at FROM admins ORDER BY id;
 | VIW-1 | 予約なしの利用が予約状況に利用中として出る |
 | USR-2 | Cookie がないと `AUTH_REQUIRED`。`Origin` がないと `AUTH_ORIGIN` |
 
-### 8.29 `POST /api/my/reservations`（自分の予約の一覧。RSV-7, MNG-1, TIM-1）
+### 8.29 `POST /api/my/reservations`（自分の予約の一覧。RSV-7, VIW-6, VIW-7, MNG-1, TIM-1）
 
-利用者の画面の「自分の予約」を開いたとき・「最新にする」を押したとき・操作の後に呼ぶ（VIW-3）。経路の表では、認証の種類は「利用者」、包むかは「包まない」。識別の組を送るので `POST` にする（screens-and-api.md 4）。
+利用者の画面の「自分の予約」を開いたとき・「最新にする」を押したとき・操作の後・残りが 0 になったとき・画面が前面に戻ったときに呼ぶ（VIW-3, VIW-7。screens.md 3.7）。経路の表では、認証の種類は「利用者」、包むかは「包まない」。識別の組を送るので `POST` にする（screens-and-api.md 4）。
 
 要求の本文：
 
@@ -1244,24 +1333,32 @@ SELECT id, login_id, display_name, deleted_at FROM admins ORDER BY id;
 4. 段 1：`validateRole` → `validateStudentId`（8.16）。
 5. `transactionSync` の中で：
    1. 自動の変化を反映する（rules.md 5）。
-   2. store が引く：識別の組の利用者（8.16）、その利用者の予約済・利用中の全件（`reservations_user_status`。schema.md 3）に `devices` を結合して機器の `name` を付けたもの。利用者が `null` なら予約は空の配列とする。
-   3. `checkMyReservations`（rules.md 6.12）。断られたら、そのコードを返す（反映した自動の変化は残る。8.19）。
+   2. store が引く：識別の組の利用者（8.16）、数値の履歴の全件、その利用者の予約済・利用中の全件（`reservations_user_status`。schema.md 3）に `devices` を結合して機器の `name` を付けたもの。利用者が `null` なら予約は空の配列とする。
+   3. `releasedRange(履歴, nowMin)`（rules.md 6.21）で `{ days, since }` を求める。
+   4. store が、その利用者の予約を `user_id = ? AND released_at >= since` で引き（`reservations_user_released`。schema.md 3）、`devices` を結合して機器の `name` を付ける。状態では絞らない。利用者が `null` なら空の配列とする。
+   5. `checkMyReservations({ user, userActive, released, since })`（rules.md 6.12）。断られたら、そのコードを返す（反映した自動の変化は残る。8.19）。
+   6. 返された `reservations` の1件ごとに `deadlineAt(予約, 履歴)`（rules.md 6.21）を求める。
 6. 成功を返す（`Set-Cookie` で期限を延ばす。8.12）。
 
 決めたことと理由：
 
 - **`POST` でも `Origin` を確かめる（共2）。** 読むだけの API だが、`GET` 以外は共2 を当てはめるという決まり（4）の例外を作らない。
 - **段 1 で断るときは何も書かない。** 自動の変化も反映しない（8.25 と同じ）。
-- **自動の変化を反映してから引く（RSV-21）。** 猶予を過ぎた予約済は無断不使用、終了時刻を過ぎた利用中は終了になっていて、一覧に出ない。
-- **機器の名前は現在の値（MNG-1）。** 予約は機器の番号だけを持ち、表示のたびに `devices` から引く。予約済・利用中の予約がある機器は削除されていない（rules.md 6.12）。
-- **予約なしの利用で始めたものも出す（rules.md 6.12）。**
+- **自動の変化を反映してから引く（RSV-21）。** 猶予を過ぎた予約済は無断不使用、終了時刻を過ぎた利用中は終了になっていて、確保中の一覧に出ず、確保を解かれた予約の一覧に出る（`released_at` はルール上の時刻）。
+- **機器の名前は現在の値（MNG-1）。** 予約は機器の番号だけを持ち、表示のたびに `devices` から引く。予約済・利用中の予約がある機器は削除されていない（rules.md 6.12）。確保を解かれた予約の機器は削除されていることがあり、そのときは削除の時点の名前（`devices` の行に残る。MNG-1）になる。
+- **予約なしの利用で始めたものも出す（rules.md 6.12）。** 確保中の一覧にも、確保を解かれた予約の一覧にも出す（VIW-6）。
+- **期間の日数は、その要求の `nowMin` の時点の値（rules.md 3.1）。** 数値を変えた後の要求から新しい期間で返す（RSV-25 の表の下の注）。
+- **`now` と `now_ms` の2つを持つ。** `now` は分に切り捨てた文字列で、入力の初期値や操作の出し分けに使い（8.24 と同じ形）、`now_ms` は残りの時間を秒の単位で数える基準に使う（VIW-7）。`now` を秒まで含む形に変えると、すでにある画面の使い方が変わる（5 の決まり）ので、別の項目として足す。
 
 応答の `data`：
 
 | 項目 | 内容 |
 | --- | --- |
 | `now` | 台帳の現在時刻（`formatDateTime(nowMin)`）。画面は、どの操作を出すか（開始時刻の前か、など）をこれと各予約の時刻から決め、端末の時計に頼らない（TIM-1。8.24 と同じ） |
+| `now_ms` | 台帳がこの要求で `clock()` から1回だけ取った時刻そのもの（1970-01-01 00:00 UTC からのミリ秒の数値。秒以下を切り捨てない）。画面は残りの時間の基準の時刻をこれから作る（VIW-7、screens.md 3.7.1） |
 | `reservations` | `checkMyReservations` が返した順の配列。1つは下の表。なければ空の配列 |
+| `released` | 確保を解かれた自分の予約。`checkMyReservations` が返した順（解かれた時刻の新しい順、同じなら予約の番号の大きい順）の配列。1つは下の表。なければ空の配列 |
+| `released_days` | `released` の期間を決めた日数（`releasedRange` の `days`）。画面は見出しの「確保を解かれた予約（N日以内）」の N に使う |
 
 `reservations` の1つ：
 
@@ -1272,8 +1369,20 @@ SELECT id, login_id, display_name, deleted_at FROM admins ORDER BY id;
 | `device_name` | 機器の現在の名前 |
 | `start`・`end` | `formatDateTime` の値 |
 | `status` | `reserved`・`in_use` のどちらか |
+| `deadline` | 残りを数える期限（`formatDateTime` の値）。予約済は猶予の終わりと終了時刻のうち早いほう（開始前の予約済にも入れる）、利用中は終了時刻（`deadlineAt`。rules.md 6.21） |
+
+`released` の1つ：
+
+| 項目 | 内容 |
+| --- | --- |
+| `id`・`device_id`・`device_name`・`start`・`end` | `reservations` と同じ。`device_name` は削除した機器なら削除の時点の名前。`end` は利用した時間帯の終わり（終了・管理者による終了。schema.md 2.3） |
+| `status` | `cancelled`・`no_show`・`admin_cancelled`・`finished`・`admin_finished` のどれか |
+| `cause` | `admin_cancelled`・`admin_finished` のときは `admin_action`・`device_deleted` のどちらか（LOG-3）。ほかの状態では `null` |
+| `released_at` | 確保を解かれた時刻（`formatDateTime(released_at)`。秒以下は出さない） |
 
 - 名前・期生・学籍番号・`walk_in` は入れない。本人のもので、要件の表示に要らない（8.24 と同じ考え方）。
+- **`released_at` は分までの文字列で返す。** 画面は分まで出す（screens-and-api.md「要件の読み方」）。並びは台帳が秒を含む値で決めて返すので、画面は並べ直さない。ほかの時刻と同じ形にし、画面の表示の関数を使い回す。
+- **`deadline` も境界の時刻の形（分まで）。** 期限は分の倍数（猶予の終わりと終了時刻はどちらも分の倍数。time-and-concurrency.md 1）なので、分までの形で失うものがない。
 
 返しうるコード（確かめる順）：`NOT_FOUND_API` → `AUTH_ORIGIN` → `AUTH_REQUIRED`・`AUTH_REVOKED` → `INPUT_BODY` → `INPUT_ROLE` → `INPUT_STUDENT_ID`（段 1）→ `NOT_FOUND_USER`（段 2）。
 
@@ -1300,7 +1409,7 @@ SELECT id, login_id, display_name, deleted_at FROM admins ORDER BY id;
    1. 自動の変化を反映する（rules.md 5）。
    2. store が引く：識別の組の利用者（8.16）、`{id}` の予約（状態を問わない。なければ `null`）。
    3. `checkCancel`（rules.md 6.12）。断られたら、そのコードを返す（反映した自動の変化は残る。8.19）。
-   4. 予約の `status` を `cancelled` にする。`cause` は `NULL` のまま、`start_at`・`end_at` は変えない。記録を書く。
+   4. 予約の `status` を `cancelled`、`released_at` を `now`（記録の `at` と同じ。schema.md 2.3）にする。`cause` は `NULL` のまま、`start_at`・`end_at` は変えない。記録を書く。
 6. 成功を返す（`Set-Cookie` で期限を延ばす。8.12）。
 
 決めたことと理由：
@@ -1333,7 +1442,14 @@ SELECT id, login_id, display_name, deleted_at FROM admins ORDER BY id;
 | ID | 確かめること |
 | --- | --- |
 | RSV-7 | 予約済2件（別の機器）と予約なしの利用の利用中1件がある利用者で呼ぶと、3件が開始時刻の順で出る。取消・無断不使用・終了・管理者による取消・管理者による終了の予約、他の利用者の予約は出ない。予約がなければ `reservations` は空の配列 |
-| RSV-7 | `now` が `formatDateTime(nowMin)`。1つの項目が `id`・`device_id`・`device_name`・`start`・`end`・`status` だけで、学籍番号・名前を含まない |
+| RSV-7 | `now` が `formatDateTime(nowMin)`。`reservations` の1つの項目が `id`・`device_id`・`device_name`・`start`・`end`・`status`・`deadline` だけで、学籍番号・名前を含まない |
+| VIW-7 | 時計が 10:00:30.123 のとき、`now_ms` がその値そのもの（切り捨てない数値）で、`now` は `…T10:00`。`deadline` は、予約済 [9:55, 11:00) が `…T10:10`、予約済 [9:58, 10:05) が `…T10:05`、開始前の予約済 [13:00, 14:00) が `…T13:15`、利用中 [9:00, 11:00) が `…T11:00`。猶予を変えた後も、開始時刻の時点の猶予で求める（RSV-26） |
+| VIW-7, RSV-21 | `deadline` が `…T10:10` の予約済は、時計を 10:10:00 にして呼ぶと `reservations` から消え、`released` に `no_show`・`released_at` が `…T10:10` で出る |
+| VIW-6 | `released` に、取消・無断不使用・終了・管理者による取消・管理者による終了（予約なしの利用で始めたものを含む）が `released_at` の新しい順で出る。同じ `released_at`（機器の削除で同時に取り消された2件）なら番号の大きい順。他の利用者の予約、予約済・利用中は出ない。予約がなければ空の配列 |
+| VIW-6 | `released_days` が 7 のとき、`released_at` が `nowMin − 7日` ちょうどの予約は出て、その1ミリ秒前のものは出ない。`released_days` を 1 に変えると、次の要求から `released_days` が 1 で、1日より前に解かれた予約が出ない |
+| VIW-6, LOG-3 | `released` の `cause` は、管理者による取消が `admin_action`、機器の削除が `device_deleted`、管理者による終了が `admin_action`、ほかは `null`。削除した機器の予約の `device_name` は削除の時点の名前。1つの項目が `id`・`device_id`・`device_name`・`start`・`end`・`status`・`cause`・`released_at` だけ |
+| VIW-6 | `released_at` が経路ごとに正しい（schema.md 2.3）：自動の無断不使用と自動の終了はルール上の時刻（分の倍数）、取消・利用終了・管理者による取消・管理者による終了・機器の削除は秒を含む操作の時刻で、どれも記録の `at` と同じ値。利用開始・時間帯の変更では `NULL` のまま |
+| VIW-6 | 確保を解かれた自分の予約の SQL を `EXPLAIN QUERY PLAN` で見ると `reservations_user_released` を使う（schema.md 3） |
 | MNG-1 | 機器の名前を変えた後の一覧では、`device_name` が新しい名前 |
 | RSV-21 | 開始時刻＋猶予を過ぎた予約済、終了時刻を過ぎた利用中は一覧に出ず、それぞれ無断不使用・終了になっている（記録は自動・ルール上の時刻）。段 1 で断ったときは変わらない |
 | RSV-8 | 本人の予約済を取り消すと `status` が `cancelled`（`cause` は `NULL`、`start_at`・`end_at` は変わらない）になり、応答の `status` が `cancelled`。`reservation_status` が1行でき、`detail` が `{"from":"reserved","to":"cancelled"}`、`actor_kind = 'user'`、`at` は秒を切り捨てていない時刻 |
@@ -1506,7 +1622,7 @@ SELECT id, login_id, display_name, deleted_at FROM admins ORDER BY id;
 1. 自動の変化を反映する（rules.md 5）。
 2. store が引く：識別の組の利用者（8.16）、`{id}` の予約（状態を問わない。なければ `null`）。数値の履歴と機器の予約は引かない。
 3. `checkFinish`（rules.md 6.15）。断られたら、そのコードを返す（反映した自動の変化は残る）。
-4. 予約の `status` を `finished` に、`end_at` を返された `end`（`nowMin`）にする。`cause` は `NULL` のまま、`start_at`・`walk_in`・`device_id` は変えない。記録を書く。
+4. 予約の `status` を `finished` に、`end_at` を返された `end`（`nowMin`）に、`released_at` を `now`（秒を切り捨てない。記録の `at` と同じ。schema.md 2.3）にする。`cause` は `NULL` のまま、`start_at`・`walk_in`・`device_id` は変えない。記録を書く。
 
 決めたことと理由：
 
@@ -1630,7 +1746,7 @@ SELECT id, login_id, display_name, deleted_at FROM admins ORDER BY id;
    1. 自動の変化を反映する（rules.md 5）。
    2. store が `{id}` の予約を引く（状態を問わない。なければ `null`）。
    3. `checkAdminCancel`（rules.md 6.16）。断られたら、そのコードを返す（反映した自動の変化は残る。8.19）。
-   4. 予約の `status` を `admin_cancelled`、`cause` を `admin_action` にする。`start_at`・`end_at` は変えない。記録を書く。
+   4. 予約の `status` を `admin_cancelled`、`cause` を `admin_action`、`released_at` を `now`（記録の `at` と同じ。schema.md 2.3）にする。`start_at`・`end_at` は変えない。記録を書く。
 5. 成功を返す（`Set-Cookie` で期限を延ばす。8.5）。
 
 決めたことと理由：
@@ -1667,7 +1783,7 @@ SELECT id, login_id, display_name, deleted_at FROM admins ORDER BY id;
 1. 自動の変化を反映する（rules.md 5）。
 2. store が `{id}` の予約を引く（状態を問わない。なければ `null`）。
 3. `checkAdminFinish`（rules.md 6.16）。断られたら、そのコードを返す（反映した自動の変化は残る）。
-4. 予約の `status` を `admin_finished`、`end_at` を返された `end`（`nowMin`）、`cause` を `admin_action` にする。`start_at`・`walk_in`・`device_id` は変えない。記録を書く。
+4. 予約の `status` を `admin_finished`、`end_at` を返された `end`（`nowMin`）、`cause` を `admin_action`、`released_at` を `now`（秒を切り捨てない。記録の `at` と同じ。schema.md 2.3）にする。`start_at`・`walk_in`・`device_id` は変えない。記録を書く。
 
 決めたことと理由：
 
@@ -1710,7 +1826,7 @@ SELECT id, login_id, display_name, deleted_at FROM admins ORDER BY id;
 
 ### 8.41 `GET /api/admin/settings`（数値の現在の値。RSV-25）
 
-管理者の画面の「数値」で、3つの数値の欄の初期値に使う。経路の表では、認証の種類は「管理者」、包むかは「包まない」。
+管理者の画面の「数値」で、4つの数値の欄の初期値に使う。経路の表では、認証の種類は「管理者」、包むかは「包まない」。
 
 処理：準備（8.5 の 1）→ `clock()` で `now` を取り、`nowMin = floorMinute(now)` → 共3（8.5 の 2）→ `transactionSync` の中で自動の変化を反映し、store が数値の履歴の全件を引き、`currentSettings(履歴, nowMin)`（rules.md 6.17）→ 成功を返す（`Set-Cookie` で期限を延ばす。8.5）。
 
@@ -1721,6 +1837,7 @@ SELECT id, login_id, display_name, deleted_at FROM admins ORDER BY id;
 | `max_count` | 件数の上限（RSV-4）。件 |
 | `grace_minutes` | 猶予（RSV-13）。分 |
 | `max_length_minutes` | 長さの上限（RSV-6）。分 |
+| `released_days` | 確保を解かれた自分の予約を表示する期間（VIW-6）。日 |
 
 - 名前は `settings.key`（schema.md 2.4）とそろえる。画面と台帳で項目の名前を読み替えない。
 - 有効になった時刻・履歴は返さない。要件の画面は「現在の値と変更」だけ（screens-and-api.md 3）。履歴は記録（`setting_changed`）と `settings` の行に残る。
@@ -1737,7 +1854,7 @@ SELECT id, login_id, display_name, deleted_at FROM admins ORDER BY id;
 
 | 項目 | 型 | 省略 | 内容 |
 | --- | --- | --- | --- |
-| `key` | 文字列 | できない | `max_count`・`grace_minutes`・`max_length_minutes` のどれか（rules.md 6.17 の `SETTING_KEYS`） |
+| `key` | 文字列 | できない | `max_count`・`grace_minutes`・`max_length_minutes`・`released_days` のどれか（rules.md 6.17 の `SETTING_KEYS`） |
 | `value` | 数値 | できない | 新しい値。1以上の整数（rules.md 6.17） |
 
 1回の要求で1つの数値だけを変える。
@@ -1758,15 +1875,16 @@ SELECT id, login_id, display_name, deleted_at FROM admins ORDER BY id;
 
 決めたことと理由：
 
-- **1回に1つの数値だけを変える。** 3つをまとめて送る形では、ほかの管理者が直前に変えた値を、古い画面に残った前の値で戻してしまう。1つでも誤りがあったときに、残りをどうするかも決めることになる。画面は欄ごとに保存のボタンを置く（screens.md に回す）。
+- **1回に1つの数値だけを変える。** 4つをまとめて送る形では、ほかの管理者が直前に変えた値を、古い画面に残った前の値で戻してしまう。1つでも誤りがあったときに、残りをどうするかも決めることになる。画面は欄ごとに保存のボタンを置く（screens.md に回す）。
 - **`key` の誤りは `INPUT_BODY`。** `key` は画面が固定の値を送るもので、利用者が入力しない。確保の `device_id` の形の誤り（8.25）と同じ扱いにする。
 - **変更は `nowMin` から有効（RSV-26）。** 5.1 で自動の変化を反映してから行を足すので、`nowMin` 以下に起きる変化は前の値で確定している（RSV-22。数値の変更も「操作」で、同じ時刻の自動の変化より後）。開始時刻がちょうど `nowMin` の予約には変更後の猶予が使われ、開始を過ぎた予約の猶予は変わらない（rules.md 3.1）。
 - **確保済みの予約を変えない（RSV-25）。** 予約の表には触れない。上限を下げても取り消さない（rules.md 6.17）。
+- **`released_days` も同じ流れで変える。** 有効になる時刻は `nowMin` で、ほかの3つと同じく行を足す（rules.md 6.17）。予約の表にも記録の表にも触れず、自分の予約の次の要求から新しい期間で返る（8.29）。
 - **同じ値への変更は `unchanged` で、成功として返す。** 行も記録も足さない（8.20 と同じ）。
 - **ほぼ同時の変更（RSV-23）。** 3 の後から 5 の終わりまでに `await` がないので、割り込まれない。2人の管理者が同じ数値を同時に変えると、両方とも成功し、後に処理されたほうの値が残る。後の記録の `before` には先の値が入るので、記録からたどれる。後の操作を断る仕組み（直前の値を要求に入れさせるなど）は置かない（要件にない。8.9 の共有された情報と同じく、残るリスクとして受け入れる）。数値の変更とほかの操作（確保など）が同時なら、先に処理された方の値でもう一方が判定される。
 - **記録の時刻は切り捨てない（TIM-5）。** 記録の `at` は `now`。`effective_at` は `nowMin`（境界の時刻。time-and-concurrency.md 1）。
 
-応答の `data`：8.41 と同じ形（変更後の3つの値）。`unchanged` でも同じ形で返す。画面は応答で欄を更新し、取り直さなくてよい。
+応答の `data`：8.41 と同じ形（変更後の4つの値）。`unchanged` でも同じ形で返す。画面は応答で欄を更新し、取り直さなくてよい。
 
 返しうるコード（確かめる順）：
 
@@ -1786,7 +1904,7 @@ SELECT id, login_id, display_name, deleted_at FROM admins ORDER BY id;
 
 | ID | 確かめること |
 | --- | --- |
-| RSV-25 | 初期データだけなら GET が `{ max_count: 3, grace_minutes: 15, max_length_minutes: 1440 }`。`max_count` を 5 にすると、応答と次の GET が 5 で、`settings` に `effective_at` が 10:00 の行が1行足される |
+| RSV-25 | 初期データだけなら GET が `{ max_count: 3, grace_minutes: 15, max_length_minutes: 1440, released_days: 7 }`。`max_count` を 5 にすると、応答と次の GET が 5 で、`settings` に `effective_at` が 10:00 の行が1行足される |
 | RSV-25, LOG-4 | 変更の記録が1行で、`actor_kind = 'admin'`、`actor_admin_id` が操作した管理者、`at` が秒を切り捨てていない時刻、`detail` が `{"key":"max_count","before":3,"after":5,"effective_at":10:00 のミリ秒}`。番号の列はすべて `NULL` |
 | RSV-25 | 今と同じ値への変更は成功し、`settings` と `events` が変わらない |
 | RSV-25 | 3件を確保している利用者がいるとき `max_count` を 1 にしても、3件とも予約済のまま残る。その利用者の新しい確保は `RULE_COUNT`、1件も持たない利用者は1件確保できて2件目が `RULE_COUNT` |
@@ -1795,7 +1913,8 @@ SELECT id, login_id, display_name, deleted_at FROM admins ORDER BY id;
 | RSV-26 | 10:00 に猶予を 5分にすると、開始 10:00 ちょうどの予約済は 10:05 で無断不使用（記録は自動・10:05）。開始 10:01 の予約済は 10:06 で無断不使用 |
 | RSV-22 | 開始 9:45 の予約済（猶予 15分）は、10:00 の数値の変更の前に無断不使用になる（記録は自動・10:00 で、`setting_changed` より番号が小さい） |
 | RSV-26 | 同じ分に 15 → 5 → 20 と変えると、`settings` に `effective_at` が 10:00 の行が2つ足され、GET が 20。開始 10:00 の予約済の猶予は 20分。記録は2行で、2行目の `before` が 5 |
-| RSV-25 | `value` が 0・−1・1.5・`Number.MAX_SAFE_INTEGER + 1` なら `INPUT_SETTING_VALUE`（400）。`grace_minutes` に `Math.floor(Number.MAX_SAFE_INTEGER / 60000) + 1` も `INPUT_SETTING_VALUE`。どれも `settings`・`events` が変わらず、自動の変化も反映されない |
+| RSV-25 | `value` が 0・−1・1.5・`Number.MAX_SAFE_INTEGER + 1` なら `INPUT_SETTING_VALUE`（400）。`grace_minutes` に `Math.floor(Number.MAX_SAFE_INTEGER / 60000) + 1`、`released_days` に `Math.floor(Number.MAX_SAFE_INTEGER / 86400000) + 1` も `INPUT_SETTING_VALUE`。どれも `settings`・`events` が変わらず、自動の変化も反映されない |
+| RSV-25, VIW-6 | `released_days` を 3 にすると、応答と次の GET が 3 で、`settings` に `effective_at` が 10:00 の行が1行足され、記録の `detail` が `{"key":"released_days","before":7,"after":3,…}`。予約の表は変わらず、次の `POST /api/my/reservations` の `released_days` が 3 |
 | API | `key` がない・`"max"` などの知らない名前・数値、`value` がない・`"3"`・`null` なら `INPUT_BODY`。`Origin` がないと `AUTH_ORIGIN`。GET は `Origin` を確かめない |
 | ADM-1 | 2つの API とも、利用者の Cookie だけでは `AUTH_REQUIRED`。管理者の証明を解いた後は `AUTH_REVOKED` |
 | RSV-23 | 2人の管理者が同じ数値を同時に変えると、両方とも成功し、`settings` に2行、`events` に2行。後の記録の `before` が先の値 |
@@ -1937,6 +2056,98 @@ SELECT id, login_id, display_name, deleted_at FROM admins ORDER BY id;
 | API | PBKDF2 は、作成・設定し直しで断る要求（`INPUT_*`、`NOT_FOUND_ADMIN`、`RULE_ADMIN_ID_DUPLICATE`、`RULE_ADMIN_SELF_RESET`、共1〜共4）では呼ばれない（テストで計算の関数を差し替えて数える） |
 | RSV-21 | 開始時刻＋猶予を過ぎた予約済の予約がある台帳で、一覧・作成の成功・削除の成功・`RULE_ADMIN_LAST` で断った削除を呼ぶと無断不使用になる。作成・設定し直しを段 1・段 2・段 8 で断ったときは変わらない |
 
+### 8.49 `GET /api/admin/users`（自己紹介を持つ利用者の一覧。USR-11）
+
+管理者の画面の「利用者の自己紹介」で、本文を確かめ、消す相手を選ぶのに使う。経路の表では、認証の種類は「管理者」、包むかは「包まない」。
+
+処理：準備（8.5 の 1）→ `clock()` で `now` を取り、`nowMin = floorMinute(now)` → 共3（8.5 の 2）→ `transactionSync` の中で自動の変化を反映し、store が `users` の全件を引き、`usersWithIntro(利用者)`（rules.md 6.19）で選んで並べる → 成功を返す（`Set-Cookie` で期限を延ばす。8.5）。
+
+応答の `data`：
+
+| 項目 | 内容 |
+| --- | --- |
+| `users` | 自己紹介を持つ利用者の配列。利用者の番号の順。1つは下の表。だれも持たなければ空の配列 |
+
+`users` の1つ：
+
+| 項目 | 内容 |
+| --- | --- |
+| `id` | 利用者の内部の番号。削除の API（8.50）のパスに使う |
+| `role` | 生徒か教員か |
+| `student_id` | そろえた学籍番号 |
+| `name` | 現在の名前 |
+| `cohort` | 現在の期生。教員は `null` |
+| `intro` | 現在の自己紹介の本文（改行は LF） |
+
+- **学籍番号を入れる（screens-and-api.md 5）。** 名前は重複しうるので、管理者が消す相手を見分けるのに要る。予約の管理（8.37）と同じく管理者の API にだけ入れる。VIW-2 が学籍番号を含めないとしているのは、一般の利用者への応答。
+- **自己紹介を持たない利用者は出さない（USR-11「自己紹介を持つ利用者の一覧」）。** 選ぶのは rules（rules.md 6.19）。
+- **並びは利用者の番号の順（登録した順）。** 管理者が見分けるのは学籍番号と名前で、並びの要件はない。番号の順なら、取り直しても行の並びが変わらない。
+- 件数は利用者の目標の480人まで（NFR-3）で、1回で全件を返す。
+
+返しうるコード（確かめる順）：`NOT_FOUND_API` → `AUTH_REQUIRED` → `AUTH_REVOKED`。`GET` なので `Origin` と本文は確かめない。
+
+記録：読むだけなので書かない。反映した自動の変化は記録する（logging.md 2）。
+
+### 8.50 `POST /api/admin/users/{id}/intro/delete`（管理者による自己紹介の削除。USR-11, LOG-4）
+
+管理者の画面の「利用者の自己紹介」で、行の「消す」を押したときに呼ぶ。経路の表では、認証の種類は「管理者」、包むかは「包まない」。
+
+要求：
+
+| もの | 内容 |
+| --- | --- |
+| パスの `{id}` | 利用者の内部の番号。正の整数の形でなければ `NOT_FOUND_API`（2） |
+| 本文 | 項目なし。画面は `{}` を送る（8.21 と同じ） |
+
+処理：
+
+1. 準備：本文を読む。管理者の Cookie の値のハッシュを求める（8.5 の 1）。
+2. `clock()` で現在時刻 `now` を取り、`nowMin = floorMinute(now)`。
+3. 共2（`Origin`）→ 共3（8.5 の 2）→ 共4（本文が JSON のオブジェクトであること）。段 1 に当たるものはない。
+4. `transactionSync` の中で：
+   1. 自動の変化を反映する（rules.md 5）。
+   2. store が `{id}` の利用者の行を引く（なければ `null`）。
+   3. `decideAdminIntroDelete(行)`（rules.md 6.19）。断られたら、そのコードを返す（反映した自動の変化は残る。8.19）。
+   4. `action` が `delete` なら、その行の `intro` を `NULL` にし、記録を書く。`unchanged` なら何も書かない。
+5. 成功を返す（`Set-Cookie` で期限を延ばす。8.5）。
+
+決めたことと理由：
+
+- **確かめる順は、ほかの管理者の API（8.38 の管理者による取消など）と同じ。** 対象を番号だけで指し、段 2 で対象があるかだけを確かめる。
+- **もともと持たないときは成功にし、何も書かない（rules.md 6.19）。** 2人の管理者がほぼ同時に消したとき、後の管理者を断らない。
+- **ほぼ同時の操作（RSV-23）。** 3 の後から 4 の終わりまでに `await` がないので、割り込まれない。利用者の自己紹介の保存（8.15.5）と同時なら、先に処理された方の後に、もう一方が行われる（管理者の削除が後なら消え、利用者の保存が後なら保存した本文が残る）。どちらも記録に残る。
+- **利用者の名前・期生には触れない。** USR-11 で管理者が消せるのは自己紹介だけ。
+- **時刻は秒を切り捨てない（TIM-5）。** 記録の `at` は `now`。
+
+応答の `data`：8.49 の `users` の1つと同じ形（`id`・`role`・`student_id`・`name`・`cohort`・`intro`）。`intro` は `null`。画面は成功したら一覧を取り直す。
+
+返しうるコード（確かめる順）：
+
+| 順 | コード | 段 |
+| --- | --- | --- |
+| 1 | `NOT_FOUND_API`（`{id}` が正の整数の形でないときも） | 共1 |
+| 2 | `AUTH_ORIGIN` | 共2 |
+| 3 | `AUTH_REQUIRED`・`AUTH_REVOKED` | 共3 |
+| 4 | `INPUT_BODY` | 共4 |
+| 5 | `NOT_FOUND_USER` | 2 |
+
+記録（`events`。USR-11, LOG-4）：`delete` のときだけ、`at = now`、`actor_kind = 'admin'`、`actor_admin_id` は操作した管理者の番号、`kind = 'user_intro_deleted'`、`user_id` は対象の利用者の番号、`reservation_id`・`device_id`・`admin_id` は `NULL`、`detail` は `{"before": 消した本文, "after": null}`（利用者による削除と同じ形。schema.md 2.9）。
+
+### 8.51 台帳の層のテストの観点（利用者の自己紹介の管理）
+
+| ID | 確かめること |
+| --- | --- |
+| USR-11 | 自己紹介を持つ利用者2人と持たない利用者1人がいるとき、一覧は持つ2人だけを番号の順に返し、1つの項目が `id`・`role`・`student_id`（そろえた値）・`name`・`cohort`・`intro` だけ |
+| USR-11 | 一覧の `name`・`intro` は現在の値（名前の変更・自己紹介の変更の後は新しい値）。だれも持たなければ `users` は空の配列 |
+| USR-11, LOG-4 | 削除すると `users.intro` が `NULL` になり、応答の `intro` が `null`。`user_intro_deleted` が1行でき、`actor_kind = 'admin'`、`actor_admin_id` が操作した管理者、`user_id` が対象、`detail` が `{"before":本文,"after":null}`、`at` は秒を切り捨てていない時刻。名前・期生は変わらない |
+| USR-11 | 削除した後、一覧に出ず、予約状況の `intro` とログインの応答の `intro` が `null` |
+| USR-11 | 持たない利用者の削除は成功し、`users`・`events` が変わらない。同じ利用者を2回続けて削除すると、2回目も成功して記録は1行 |
+| USR-11 | ない番号の削除は `NOT_FOUND_USER`（404）。`{id}` が `0`・`01`・`abc` なら `NOT_FOUND_API` |
+| ADM-1 | 2つの API とも、利用者の Cookie だけでは `AUTH_REQUIRED`。管理者の証明を解いた後は `AUTH_REVOKED` |
+| API | 削除で `Origin` がないと `AUTH_ORIGIN`、本文が壊れていると `INPUT_BODY`。一覧（`GET`）は `Origin` を確かめない |
+| RSV-23 | 同じ利用者の自己紹介への管理者の削除を2つ同時に送ると、両方とも成功し、記録は1行 |
+| RSV-21 | 一覧・削除（`unchanged` と `NOT_FOUND_USER` を含む）で、反映した自動の変化が残る |
+
 ## 採らなかった案
 
 | 案 | 理由 |
@@ -1995,7 +2206,7 @@ SELECT id, login_id, display_name, deleted_at FROM admins ORDER BY id;
 | 予約の管理の一覧に期生も入れる | MNG-3 が挙げる項目にない。利用者は学籍番号で見分けられる（8.37） |
 | 予約の管理の一覧に `now` を入れる | 出す操作は状態だけで決まり、時刻によらない（8.37） |
 | 管理者による取消・終了のパスを機器の下に置く（`/api/admin/devices/{id}/reservations/{rid}/cancel`） | 基本設計の経路と変わる。予約の番号だけで対象が決まり、機器の番号が要らない（8.38） |
-| 数値の変更で、3つの数値をまとめて送る | 古い画面から送ると、ほかの管理者が直前に変えた値を戻してしまう。1つでも誤りがあったときの扱いが増える（8.42） |
+| 数値の変更で、4つの数値をまとめて送る | 古い画面から送ると、ほかの管理者が直前に変えた値を戻してしまう。1つでも誤りがあったときの扱いが増える（8.42） |
 | 数値の変更で、`key` の誤りに専用のコードを付ける | `key` は画面が固定の値を送るもので、利用者が入力しない（8.42） |
 | 数値の現在の値の応答に、有効になった時刻や履歴を入れる | 要件の画面は現在の値と変更だけ（8.41） |
 | 管理者の画面から、自分自身のパスワードも設定し直せるようにする | 10章で除かれている「管理者自身のパスワードの変更」が、今のパスワードを確かめない形で入る。ADM-2 は「他の管理者が設定し直せる」としている（8.46。2026-11-19 に開発者が決定） |
@@ -2004,3 +2215,13 @@ SELECT id, login_id, display_name, deleted_at FROM admins ORDER BY id;
 | 管理者の削除で、その管理者の `admin_sessions` の行に `ended_at` を入れる | `deleted_at` で止まる（auth.md 3）。認証を解いた時刻と削除で止まったことが区別できなくなる（8.47） |
 | 自分自身の削除の成功でも、Cookie の期限を延ばす | 使えなくなった Cookie を渡し直すことになる。`logout` と同じく消す（8.47） |
 | 管理者の作成・設定し直しの段 8 の判定を、PBKDF2 の後の `transactionSync` の中で自動の変化の反映の後に行う | 断る要求にも PBKDF2 を計算することになる。判定は予約の状態によらない（8.45） |
+| 自分の予約の `now` を秒まで含む形に変え、`now_ms` を足さない | すでにある画面が `now` を入力の初期値に使っており、秒が入ると `INPUT_TIME` で断られる。項目の意味を変えない決まり（5）に反する（8.29） |
+| 残りの時間を、台帳が `remaining_seconds` などの残りの値で返す | 画面はどのみち受け取ってからの経過時間を足す必要があり、期限と基準の時刻を返すほうが、1分ごとに計算し直す形（screens.md 3.7.1）にそのまま使える（8.29） |
+| 確保を解かれた予約の `released_at` を秒まで含む形やミリ秒の数値で返す | 画面は分まで出し、並びは台帳が決めて返すので、秒は使わない。ほかの時刻と同じ形のほうが表示の関数を使い回せる（8.29） |
+| 自己紹介の削除を、自己紹介の保存とは別の利用者の API（`…/intro/delete`）にする | USR-11 は前後の空白を除いて空なら削除として扱うとしており、保存の API で空を送れば足りる（8.15.5） |
+| 自己紹介の削除の本文を `intro: null` で送らせる | 空の文字列と `null` の2通りの削除の送り方ができ、画面の入力欄の値（文字列）をそのまま送る形とそろわない（8.15.5） |
+| 自己紹介を名前・期生の変更（`change`）の本文に足す | 名前・期生の置き換えと、自己紹介の記録・断る理由が1つの API に混ざる（screens-and-api.md 4） |
+| 予約状況で、自己紹介を利用者ごとの表にまとめて返す | 画面でつなぎ合わせる処理が要る。時間帯ごとに入れても小さい（8.24） |
+| 空きの一覧で、機器ごとに確保中の予約を SQL で引く | 機器の数だけ SQL を実行する。全機器の確保中の予約を1回で引いても小さい（8.22、schema.md 3） |
+| 管理者による自己紹介の削除で、もともと持たないときに断る | 2人の管理者がほぼ同時に消したときに、後の管理者が断られる（8.50） |
+| 自己紹介を持つ利用者の一覧を、名前の順や学籍番号の順に並べる | 並びの要件はなく、番号の順なら取り直しても行の並びが変わらない（8.49） |
