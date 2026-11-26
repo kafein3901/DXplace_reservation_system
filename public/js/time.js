@@ -32,3 +32,21 @@ export function dayRange(date) {
   const start = `${date}T00:00`;
   return { start, end: addMinutes(start, 24 * 60) };
 }
+
+// YYYY-MM-DDTHH:mm（日本時間）を 1970-01-01 00:00 UTC からのミリ秒に直す（screens.md 3.7.1）。
+// 日本時間の値をそのまま Date.UTC で作り、9時間を引く
+export function toMs(s) {
+  const asUtc = Date.UTC(Number(s.slice(0, 4)), Number(s.slice(5, 7)) - 1, Number(s.slice(8, 10)), Number(s.slice(11, 13)), Number(s.slice(14, 16)));
+  return asUtc - 9 * 60 * 60 * 1000;
+}
+
+// 残りのミリ秒を「43分」「1時間5分」「2時間」の形にする（screens.md 3.7.1。VIW-7）。
+// 分の単位で切り上げる。0 以下は「0分」
+export function displayRemaining(ms) {
+  if (ms <= 0) return '0分';
+  const minutes = Math.ceil(ms / 60000);
+  if (minutes < 60) return `${minutes}分`;
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  return rest === 0 ? `${hours}時間` : `${hours}時間${rest}分`;
+}

@@ -7,19 +7,35 @@
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-  <!-- 上の帯（screens.md 3.1）。利用の開始の画面では隠す。画面のボタンは機能ごとの実装で足す -->
+  <!-- 上の帯（screens.md 3.1。USR-9）。画面の上に固定する。利用の開始の画面では隠す -->
   <nav id="bar" hidden>
-    <button type="button" data-screen="day">予約状況</button>
-    <button type="button" data-screen="mine">自分の予約</button>
-    <button type="button" data-screen="change">名前・期生の変更</button>
-    <button type="button" data-screen="login">ログイン</button>
-    <span id="user-label">操作する人：未ログイン</span>
+    <!-- 1段目はログインしている間だけ出す -->
+    <div id="bar-user" class="bar-row" hidden>
+      <span id="user-label"></span>
+      <button type="button" id="logout">ログアウト</button>
+    </div>
+    <div class="bar-row">
+      <button type="button" data-screen="free">空き</button>
+      <button type="button" data-screen="day">予約状況</button>
+      <button type="button" data-screen="mine">自分の予約</button>
+      <button type="button" data-screen="profile">自分の情報</button>
+      <button type="button" data-screen="login">ログイン</button>
+    </div>
   </nav>
 
   <!-- 利用の開始（screens.md 3.2。USR-2）。入力欄もボタンも置かない。値は QR コードの URL からだけ受け取る -->
   <section id="screen-start" hidden>
     <h1>DXプレイス予約システム</h1>
     <p class="message"></p>
+  </section>
+
+  <!-- 空きの一覧（screens.md 3.8。VIW-3, VIW-4）。利用を始めた後の最初の画面 -->
+  <section id="screen-free" hidden>
+    <h1>空きの一覧</h1>
+    <p class="message"></p>
+    <button type="button" id="free-refresh">最新にする</button>
+    <p id="free-empty" hidden>機器がありません。</p>
+    <ul id="free-list" class="list"></ul>
   </section>
 
   <!-- 予約状況（screens.md 3.4。VIW-1〜VIW-3） -->
@@ -61,11 +77,12 @@
     </form>
   </section>
 
-  <!-- 自分の予約（screens.md 3.7。RSV-7〜RSV-19）。利用者が要る画面 -->
+  <!-- 自分の予約（screens.md 3.7。RSV-7〜RSV-19, VIW-6, VIW-7）。利用者が要る画面 -->
   <section id="screen-mine" hidden>
     <h1>自分の予約</h1>
     <p class="message"></p>
     <button type="button" id="mine-refresh">最新にする</button>
+    <h2>予約済・利用中</h2>
     <p id="mine-none" hidden>予約はありません。</p>
     <ul id="mine-list" class="list"></ul>
     <!-- 時間帯の変更（screens.md 3.7。RSV-9〜RSV-12）。一覧の下に1つだけ置く -->
@@ -77,9 +94,13 @@
       <button type="submit">変更する</button>
       <button type="button" id="retime-cancel">やめる</button>
     </form>
+    <!-- 確保を解かれた予約（screens.md 3.7.2。VIW-6）。見出しの日数は応答の released_days で入れる -->
+    <h2 id="released-heading">確保を解かれた予約</h2>
+    <p id="released-none" hidden>確保を解かれた予約はありません。</p>
+    <ul id="released-list" class="list"></ul>
   </section>
 
-  <!-- ログイン（screens.md 3.3.2。USR-3, USR-4）。欄の並びは台帳が確かめる順と同じ。maxlength は付けない（3.3.1） -->
+  <!-- ログイン（screens.md 3.3.2。USR-3, USR-4, USR-8）。欄の並びは台帳が確かめる順と同じ。maxlength は付けない（3.3.1） -->
   <section id="screen-login" hidden>
     <h1>ログイン</h1>
     <p class="message"></p>
@@ -90,12 +111,14 @@
         <label><input type="radio" name="role" value="teacher"> 教員</label>
       </fieldset>
       <label>学籍番号 <input type="text" id="login-student-id" autocomplete="off"></label>
+      <label><input type="checkbox" id="login-remember"> この端末に覚えさせる</label>
+      <p class="note">共用の端末では覚えさせないでください。ログアウトすると消えます。</p>
       <button type="submit">ログイン</button>
       <button type="button" id="login-to-register">初めて使う人は登録</button>
     </form>
   </section>
 
-  <!-- 登録（screens.md 3.3.3。USR-3〜USR-7）。欄の並びは台帳が確かめる順と同じ -->
+  <!-- 登録（screens.md 3.3.3。USR-3〜USR-8, USR-10）。欄の並びは台帳が確かめる順と同じ。自己紹介の欄は置かない -->
   <section id="screen-register" hidden>
     <h1>登録</h1>
     <p class="message"></p>
@@ -108,19 +131,33 @@
       <label>学籍番号 <input type="text" id="register-student-id" autocomplete="off"></label>
       <label>名前 <input type="text" id="register-name" autocomplete="off"></label>
       <label id="register-cohort-label">期生 <input type="number" id="register-cohort" min="1" step="1"></label>
+      <p class="note">入力した内容は、校内関係者の全員に見えます。</p>
+      <label><input type="checkbox" id="register-remember"> この端末に覚えさせる</label>
+      <p class="note">共用の端末では覚えさせないでください。ログアウトすると消えます。</p>
       <button type="submit">登録</button>
       <button type="button" id="register-to-login">ログインに戻る</button>
     </form>
   </section>
 
-  <!-- 名前・期生の変更（screens.md 3.3.4。USR-5〜USR-7）。利用者が要る画面。生徒か教員か・学籍番号の欄は置かない -->
-  <section id="screen-change" hidden>
-    <h1>名前・期生の変更</h1>
+  <!-- 自分の情報（screens.md 3.3.4。USR-5〜USR-7, USR-10, USR-11）。利用者が要る画面。
+       名前・期生のフォームと自己紹介のフォームを別に置く。生徒か教員か・学籍番号の欄は置かない -->
+  <section id="screen-profile" hidden>
+    <h1>自分の情報</h1>
     <p class="message"></p>
     <form id="change-form">
+      <h2>名前・期生</h2>
       <label>名前 <input type="text" id="change-name" autocomplete="off"></label>
       <label id="change-cohort-label">期生 <input type="number" id="change-cohort" min="1" step="1"></label>
+      <p class="note">入力した内容は、校内関係者の全員に見えます。</p>
       <button type="submit">変更する</button>
+    </form>
+    <!-- 自己紹介の欄に maxlength は付けない（コードポイントで数えるため。3.3.1） -->
+    <form id="intro-form">
+      <h2>自己紹介</h2>
+      <label>自己紹介 <textarea id="intro-text" rows="5"></textarea></label>
+      <p class="note">入力した内容は、校内関係者の全員に見えます。</p>
+      <p class="note">200文字まで。改行できます。空にして保存すると、自己紹介を削除します。</p>
+      <button type="submit">自己紹介を保存</button>
     </form>
   </section>
 
