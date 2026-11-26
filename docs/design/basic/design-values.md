@@ -15,6 +15,9 @@
 | Cookie の期限 | 400日。使うたびに延ばして渡し直す（利用を始めた証明、管理者の認証とも） | USR-2, ADM-2 | [auth.md](auth.md) 3 | 決定 |
 | PBKDF2 の反復回数（管理者のパスワード） | 100,000 回（workerd の上限） | SEC-4 | [auth.md](auth.md) 4、[platform-selection.md](platform-selection.md) 実測の結果 2 | 決定（2026-11-18） |
 | 機器の名前の上限 | 前後の空白を除いて30文字（コードポイント）まで。改行と制御文字は断る。全角・大小はそろえずに比べる | MNG-1 | [../detailed/rules.md](../detailed/rules.md) 6.6, 6.7 | 決定（2026-11-19） |
+| 自己紹介の文字の数え方 | コードポイントで数える（名前と同じ）。改行の CR LF と CR は LF にそろえる。前後の空白（改行を含む）を除いて200文字まで。行の数に上限は置かない | USR-11 | [screens-and-api.md](screens-and-api.md) 要件の読み方 | 決定 |
+| 確保を解かれた予約を表示する期間の範囲と時刻の秒 | 現在から「日数×24時間」さかのぼった時刻以降で、その境界の時刻を含む。解かれた時刻は、操作によるものは秒を含む実際の時刻、自動の変化はルール上の時刻で持ち、画面は分まで出す | VIW-6 | [screens-and-api.md](screens-and-api.md) 要件の読み方 | 決定 |
+| 開こうとしていた機器を古いとみなす時間 | 端末に控えてから30分 | VIW-5 | [architecture.md](architecture.md) 6 | 決定 |
 | API の本文の上限 | 16 KiB。超えたら読まずに `INPUT_BODY` | RSV-27 | [../detailed/api.md](../detailed/api.md) 2 | 決定（2026-11-19） |
 | 失敗の記録の持ち方 | 入口・相手・10分の区切りごとに1行にまとめる。上限に達した後の試行は書かない。全体で10,000行を超えたら古いものから消す | LOG-4 | [logging.md](logging.md) 4 | 決定 |
 | 利用がなかった時間の長さ | 24時間 | OPN-1 | [platform-selection.md](platform-selection.md) 実測の結果 4 | 決定（2026-11-18） |
