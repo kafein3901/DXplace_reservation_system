@@ -2,7 +2,7 @@
 
 - 状態：決定
 - 日付：2026-11-16
-- 関係する要件：TIM-1〜TIM-8, RSV-13, RSV-16, RSV-19, RSV-21〜RSV-23, RSV-26, ADM-2, ADM-3, NFR-4, FUT-5
+- 関係する要件：TIM-1〜TIM-8, RSV-13, RSV-16, RSV-19, RSV-21〜RSV-23, RSV-26, ADM-2, ADM-3, VIW-7, NFR-4, FUT-5
 - 前提：[architecture.md](architecture.md)（台帳は1つ。1つのリクエストを手順 1〜7 で処理する）、[domain-model.md](domain-model.md)（数値の設定は履歴で持つ）
 
 ## 決定
@@ -22,7 +22,7 @@
 
 日本時間との換算は `src/lib/time.js` だけで行う。API で時刻をどの形で受け渡すかは screens-and-api.md で決める。受け取った境界の時刻に秒以下があれば断る（TIM-3）。
 
-画面に表示するときは、端末のタイムゾーンによらず日本時間で表示する（`timeZone: 'Asia/Tokyo'` を指定する）。画面の時計は表示にだけ使い、判定には使わない（TIM-1）。
+画面に表示するときは、端末のタイムゾーンによらず日本時間で表示する（`timeZone: 'Asia/Tokyo'` を指定する）。画面は、端末の時計の時刻を判定にも表示にも使わない（TIM-1）。現在時刻に関わる表示（残りの時間など）は、応答に入るサーバの時刻から数える（screens-and-api.md 2・6）。
 
 ### 2. 現在時刻
 
