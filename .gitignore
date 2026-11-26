@@ -1,7 +1,7 @@
 # 依存パッケージ
 node_modules/
 
-# 秘密情報（CLAUDE.md「秘密情報をコミットしない」）
+# 秘密情報（docs/design/basic/architecture.md 8「実装全体の決まり」）
 .env
 .env.*
 .dev.vars
