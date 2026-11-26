@@ -106,7 +106,7 @@ describe('USR-2 利用の開始（POST /api/session）', () => {
 
       const result = await send(ledger, startReq(k), { at: T10 + 1234 });
       expect(result.status).toBe(200);
-      expect(result.body).toEqual({ ok: true, data: {} });
+      expect(result.body).toEqual({ ok: true, data: { now_ms: T10 + 1234 } });
       const token = userTokenOf(result);
       expect(token).toMatch(/^[A-Za-z0-9_-]{43}$/);
       expect(result.setCookie).toBe(`__Host-dxp_user=${token}; ${COOKIE_ATTRIBUTES}`);
@@ -119,7 +119,7 @@ describe('USR-2 利用の開始（POST /api/session）', () => {
       expect(sessions[0].created_at).toBe(T10 + 1234);
 
       const status = await send(ledger, statusReq(token));
-      expect(status.body).toEqual({ ok: true, data: { active: true } });
+      expect(status.body).toEqual({ ok: true, data: { active: true, now_ms: T10 } });
       expect(status.setCookie).toBe(`__Host-dxp_user=${token}; ${COOKIE_ATTRIBUTES}`);
     });
   });
@@ -136,7 +136,7 @@ describe('USR-2 利用の開始（POST /api/session）', () => {
 
       const result = await send(ledger, req('POST', '/api/session', { body: makeBody(k), cookie: user }));
       expect(result.status).toBe(200);
-      expect(result.body).toEqual({ ok: true, data: {} });
+      expect(result.body).toEqual({ ok: true, data: { now_ms: T10 } });
       expect(result.setCookie).toBe(`__Host-dxp_user=${user}; ${COOKIE_ATTRIBUTES}`);
       expect(userSessions(state)).toEqual(sessions);
       expect(failures(state)).toHaveLength(0);
@@ -162,7 +162,7 @@ describe('ADM-3 共有された情報の変更と利用者の証明', () => {
       await setSharedInfo(ledger, admin);
 
       const status = await send(ledger, statusReq(user));
-      expect(status.body).toEqual({ ok: true, data: { active: false, reason: 'AUTH_REVOKED' } });
+      expect(status.body).toEqual({ ok: true, data: { active: false, reason: 'AUTH_REVOKED', now_ms: T10 } });
       expect(status.setCookie).toBeNull();
 
       const api = await send(ledger, userApiReq(user));
@@ -187,7 +187,7 @@ describe('ADM-3 共有された情報の変更と利用者の証明', () => {
       const sessions = userSessions(state);
       const versions = rows(state, 'SELECT id FROM shared_infos ORDER BY id').map((r) => r.id);
       expect(sessions.map((s) => s.shared_info_id)).toEqual(versions);
-      expect((await send(ledger, statusReq(newUser))).body.data).toEqual({ active: true });
+      expect((await send(ledger, statusReq(newUser))).body.data).toEqual({ active: true, now_ms: T10 });
       expect((await send(ledger, req('GET', '/api/admin/me', { admin }))).status).toBe(200);
     });
   });
@@ -205,7 +205,7 @@ describe('USR-2 利用者の証明（api.md 8.12・8.13）', () => {
 
       const status = await send(ledger, statusReq(cookie));
       expect(status.status).toBe(200);
-      expect(status.body).toEqual({ ok: true, data: { active: false, reason: 'AUTH_REQUIRED' } });
+      expect(status.body).toEqual({ ok: true, data: { active: false, reason: 'AUTH_REQUIRED', now_ms: T10 } });
       expect(status.setCookie).toBeNull();
 
       const api = await send(ledger, userApiReq(cookie));
@@ -216,7 +216,7 @@ describe('USR-2 利用者の証明（api.md 8.12・8.13）', () => {
 
   test('USR-2 未設定の台帳では GET の reason は AUTH_REQUIRED', async () => {
     await withLedger(async (ledger) => {
-      expect((await send(ledger, statusReq(undefined))).body.data).toEqual({ active: false, reason: 'AUTH_REQUIRED' });
+      expect((await send(ledger, statusReq(undefined))).body.data).toEqual({ active: false, reason: 'AUTH_REQUIRED', now_ms: T10 });
     });
   });
 
@@ -255,6 +255,7 @@ describe('ADM-1 利用者と管理者の証明を分ける', () => {
       expect((await send(ledger, req('GET', '/api/session', { admin }))).body.data).toEqual({
         active: false,
         reason: 'AUTH_REQUIRED',
+        now_ms: T10,
       });
       expect(codeOf(await send(ledger, req('GET', '/api/admin/me', { cookie: user })))).toBe('AUTH_REQUIRED');
     });
@@ -446,6 +447,41 @@ describe('RSV-21 利用の開始と自動の変化', () => {
       addDue(state);
       expect((await send(ledger, statusReq(user), { at: AT })).body.data.active).toBe(true);
       expect(statuses(state)).toEqual(['no_show', 'no_show', 'no_show']);
+    });
+  });
+});
+
+describe('VIW-5, TIM-1 利用の開始の応答の時刻（now_ms）', () => {
+  // 秒とミリ秒を含む時刻。now_ms はこの値そのもので、分に切り捨てない
+  const AT = T10 + 30_123;
+
+  test('VIW-5, TIM-1 利用の開始の成功・有効な証明での POST・active: true と active: false の GET の now_ms が時計の値そのもの', async () => {
+    await withLedger(async (ledger) => {
+      const admin = await adminToken(ledger);
+      const k = await setSharedInfo(ledger, admin);
+
+      const inactive = await send(ledger, statusReq(undefined), { at: AT });
+      expect(inactive.body.data).toEqual({ active: false, reason: 'AUTH_REQUIRED', now_ms: AT });
+
+      const started = await send(ledger, startReq(k), { at: AT });
+      expect(started.body).toEqual({ ok: true, data: { now_ms: AT } });
+      const user = userTokenOf(started);
+
+      const again = await send(ledger, startReq(k, { cookie: user }), { at: AT + 1 });
+      expect(again.body).toEqual({ ok: true, data: { now_ms: AT + 1 } });
+
+      const active = await send(ledger, statusReq(user), { at: AT + 2 });
+      expect(active.body.data).toEqual({ active: true, now_ms: AT + 2 });
+    });
+  });
+
+  test('VIW-5 断る POST の本文には data がない', async () => {
+    await withLedger(async (ledger) => {
+      const admin = await adminToken(ledger);
+      await setSharedInfo(ledger, admin);
+      const result = await send(ledger, startReq('x'.repeat(43)), { at: AT });
+      expect(codeOf(result)).toBe('AUTH_SHARED_INFO_WRONG');
+      expect(result.body).toEqual({ ok: false, error: { code: 'AUTH_SHARED_INFO_WRONG' } });
     });
   });
 });

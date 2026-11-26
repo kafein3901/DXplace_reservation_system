@@ -556,7 +556,9 @@ SELECT id, login_id, display_name, deleted_at FROM admins ORDER BY id;
 - **古い版の値と、まったく違う値を区別しない。** 区別するには過去の版のハッシュとすべて比べる必要があり、要件にもない。画面の文は「QR コードが古いか、正しくありません」とする（screens.md）。
 - **同時に届いた試行も上限をすり抜けない。** 3 から 4 までが同期の区間なので、包まなくても割り込まれない（auth.md 7）。
 
-応答の `data`：`{}`。有効な証明があったときと、新しく始めたときで同じにする（画面はどちらかを知らなくてよい）。
+応答の `data`：`{ "now_ms": 時刻 }`。`now_ms` は 8.29 と同じ形で、台帳がこの要求で `clock()` から1回だけ取った時刻そのもの（ミリ秒の数値。秒以下を切り捨てない）。有効な証明があったときと、新しく始めたときで同じにする（画面はどちらかを知らなくてよい）。
+
+- **`now_ms` を入れるのは、画面が開こうとしていた機器の控え（`dxp_device`）の古さを、端末の時計を読まずに比べるため（VIW-5、TIM-1、screens-and-api.md 6、screens.md 2.10）。** 8.13 の `GET` の応答にも入れる。断る応答（`ok` が偽）には入れない（1 の形を変えない）。
 
 返しうるコード（確かめる順）：
 
@@ -599,8 +601,10 @@ SELECT id, login_id, display_name, deleted_at FROM admins ORDER BY id;
 
 | 場合 | `data` | `Set-Cookie` |
 | --- | --- | --- |
-| 有効 | `{ "active": true }` | `userCookie(受け取った値)` で延ばす |
-| 有効でない | `{ "active": false, "reason": コード }`。コードは `checkUserSession` が返した `AUTH_REQUIRED` か `AUTH_REVOKED` | 付けない |
+| 有効 | `{ "active": true, "now_ms": 時刻 }` | `userCookie(受け取った値)` で延ばす |
+| 有効でない | `{ "active": false, "reason": コード, "now_ms": 時刻 }`。コードは `checkUserSession` が返した `AUTH_REQUIRED` か `AUTH_REVOKED` | 付けない |
+
+- **`now_ms` は 8.11 と同じ。** 有効でないときも入れる。画面は、利用を始めていない端末で機器の URL を開いたときに、この値を控えた時刻にする（screens.md 2.10）。
 
 - **`reason` にはエラーのコードをそのまま入れる。** 画面は `messages.js` の文を使い回して、「QR コードを読んでください」と「読み直してください」を出し分けられる。`active` が偽でも HTTP は 200 で、`ok` は真。
 - **未設定は区別しない。** 未設定の間は証明が作られないので、`reason` は必ず `AUTH_REQUIRED` になる。QR コードを読めば `POST` が `AUTH_SHARED_INFO_UNSET` を返す。
@@ -630,6 +634,7 @@ SELECT id, login_id, display_name, deleted_at FROM admins ORDER BY id;
 | SEC-4 | `POST /api/session` の処理の途中で例外が起きたとき、`console.error` の出力に送られた値が含まれない。行も増えない |
 | LOG-4 | 成功しても `events` に行ができない。`auth_failures`・`user_sessions`・`events` のどの列にも、共有された情報の値・証明の値が入っていない（`user_sessions.token_hash` は証明の値の SHA-256） |
 | RSV-21 | 開始時刻＋猶予を過ぎた予約済の予約がある台帳で、利用の開始の成功、有効な証明での `POST`、`active: true` の `GET` を呼ぶと無断不使用になる。失敗と `active: false` では変わらない |
+| VIW-5, TIM-1 | 時計が 10:00:30.123 のとき、利用の開始の成功・有効な証明での `POST`・`active: true` の `GET`・`active: false` の `GET` の `data` の `now_ms` が、その値そのもの（切り捨てない数値）。断る `POST`（`AUTH_SHARED_INFO_WRONG` など）の本文には `data` がない |
 
 ### 8.15 登録・ログイン・名前と期生の変更・自己紹介の保存（USR-3〜USR-11, LOG-1）
 

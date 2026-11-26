@@ -1,4 +1,6 @@
 // 利用の開始（docs/design/detailed/api.md 8.11・8.13。USR-2, ADM-3, SEC-3, SEC-4）
+// 成功の応答の now_ms は、この要求で clock() から取った時刻そのもの（秒以下を切り捨てない）。
+// 画面は、開こうとしていた機器の控えを置く時刻と、その古さを比べる今の時刻に使う（VIW-5、TIM-1。api.md 8.11・8.13）
 import { checkUserCookie, prepareUserCookie } from './auth.js';
 import { applyAutoTransitions } from './auto.js';
 import { ok, refuse } from './respond.js';
@@ -34,7 +36,7 @@ export function startSession({ storage, request, body, bodyOk, now, nowMin, rout
   // ii. 有効な証明があれば、値も本文も見ずに成功を返す。行は足さず、期限だけ延ばす
   if (checkUserCookie(sql, cookie).ok) {
     storage.transactionSync(() => applyAutoTransitions(sql, nowMin));
-    return ok({}, [['Set-Cookie', userCookie(cookie.token)]]);
+    return ok({ now_ms: now }, [['Set-Cookie', userCookie(cookie.token)]]);
   }
 
   // iii. 試行の上限。上限の後は書かない（logging.md 4）
@@ -63,7 +65,7 @@ export function startSession({ storage, request, body, bodyOk, now, nowMin, rout
     applyAutoTransitions(sql, nowMin);
     insertUserSession(sql, { tokenHash: token.hash, sharedInfoId: current.id, createdAt: now });
   });
-  return ok({}, [['Set-Cookie', userCookie(token.value)]]);
+  return ok({ now_ms: now }, [['Set-Cookie', userCookie(token.value)]]);
 }
 
 // GET /api/session の API ごとの準備（api.md 8.13）
@@ -72,11 +74,11 @@ export async function prepareSessionStatus({ request }) {
 }
 
 // GET /api/session（api.md 8.13）。断らず、有効かどうかを返す。有効なときだけ自動の変化を反映し、期限を延ばす
-export function sessionStatus({ storage, nowMin, routePrepared }) {
+export function sessionStatus({ storage, now, nowMin, routePrepared }) {
   const sql = storage.sql;
   const { cookie } = routePrepared;
   const decision = checkUserCookie(sql, cookie);
-  if (!decision.ok) return ok({ active: false, reason: decision.code });
+  if (!decision.ok) return ok({ active: false, reason: decision.code, now_ms: now });
   storage.transactionSync(() => applyAutoTransitions(sql, nowMin));
-  return ok({ active: true }, [['Set-Cookie', userCookie(cookie.token)]]);
+  return ok({ active: true, now_ms: now }, [['Set-Cookie', userCookie(cookie.token)]]);
 }
