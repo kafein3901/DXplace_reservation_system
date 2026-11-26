@@ -91,7 +91,7 @@ describe('USR-3 登録（POST /api/me/register）', () => {
       const [row] = users(state);
       expect(result.body).toEqual({
         ok: true,
-        data: { id: row.id, role: 'student', student_id: '12345678', name: '山田', cohort: 12 },
+        data: { id: row.id, role: 'student', student_id: '12345678', name: '山田', cohort: 12, intro: null },
       });
       expect(users(state)).toHaveLength(1);
       expect(row).toMatchObject({ role: 'student', student_id: '12345678', name: '山田', cohort: 12 });

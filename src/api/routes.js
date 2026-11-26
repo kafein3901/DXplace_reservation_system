@@ -20,6 +20,7 @@ import {
   finishReservationByAdmin,
   listDeviceReservationsForAdmin,
 } from './admin-reservations.js';
+import { deleteIntroByAdmin, listUsersWithIntro } from './admin-users.js';
 import {
   createDevice,
   deleteDevice,
@@ -29,7 +30,7 @@ import {
   renameDevice,
 } from './devices.js';
 import { createAdminByAdmin, deleteAdmin, listAdmins, resetAdminPasswordByAdmin } from './admins.js';
-import { changeUser, loginUser, registerUser } from './me.js';
+import { changeUser, loginUser, registerUser, saveIntro } from './me.js';
 import { createAdminByMaint, resetAdminPasswordByMaint } from './maint.js';
 import {
   beginReservation,
@@ -101,10 +102,11 @@ export function buildRoutes({ derivePassword = pbkdf2 } = {}) {
       prepare: prepareSessionStatus,
       handler: sessionStatus,
     },
-    // 登録・ログイン・名前と期生の変更（api.md 8.15。USR-3〜USR-7）。PBKDF2 がないので包まない
+    // 登録・ログイン・名前と期生の変更・自己紹介の保存（api.md 8.15。USR-3〜USR-11）。PBKDF2 がないので包まない
     { method: 'POST', path: '/api/me/register', auth: 'user', wrap: false, handler: registerUser },
     { method: 'POST', path: '/api/me/login', auth: 'user', wrap: false, handler: loginUser },
     { method: 'POST', path: '/api/me/change', auth: 'user', wrap: false, handler: changeUser },
+    { method: 'POST', path: '/api/me/intro', auth: 'user', wrap: false, handler: saveIntro },
     // 機器（api.md 8.18〜8.22。MNG-1, MNG-2, VIW-1）
     { method: 'GET', path: '/api/admin/devices', auth: 'admin', wrap: false, handler: listDevicesForAdmin },
     { method: 'POST', path: '/api/admin/devices', auth: 'admin', wrap: false, handler: createDevice },
@@ -189,6 +191,15 @@ export function buildRoutes({ derivePassword = pbkdf2 } = {}) {
       handler: (context) => resetAdminPasswordByAdmin(context, derivePassword),
     },
     { method: 'POST', path: '/api/admin/admins/{id}/delete', auth: 'admin', wrap: false, handler: deleteAdmin },
+    // 利用者の自己紹介の管理（api.md 8.49・8.50。USR-11）
+    { method: 'GET', path: '/api/admin/users', auth: 'admin', wrap: false, handler: listUsersWithIntro },
+    {
+      method: 'POST',
+      path: '/api/admin/users/{id}/intro/delete',
+      auth: 'admin',
+      wrap: false,
+      handler: deleteIntroByAdmin,
+    },
   ];
 }
 

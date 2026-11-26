@@ -42,10 +42,10 @@ export function updateReservationAdminCancelled(sql, id, cause, releasedAt) {
 
 // 予約状況で引く予約（api.md 8.24）：その機器の、終了が dayStart 以降で開始が dayEnd より前のもの。状態では絞らない。
 // end_at >= dayStart は長さ0の利用を開始時刻を含む日に出すため（rules.md 6.9）。正確な絞り込みは daySlots が行う。
-// users を結合して現在の名前・期生を付ける（USR-7）。学籍番号・生徒か教員かは引かない（VIW-2）。
+// users を結合して現在の名前・期生・自己紹介を付ける（USR-7, USR-11）。学籍番号・生徒か教員かは引かない（VIW-2）。
 // reservations_device_end が使われる形で書く。テストで EXPLAIN QUERY PLAN を見るため書き出す
 export const SQL_DAY_RESERVATIONS = `
-  SELECT r.id, r.start_at, r.end_at, r.status, r.user_id, u.name, u.cohort
+  SELECT r.id, r.start_at, r.end_at, r.status, r.user_id, u.name, u.cohort, u.intro
   FROM reservations AS r JOIN users AS u ON u.id = r.user_id
   WHERE r.device_id = ? AND r.end_at >= ? AND r.start_at < ?`;
 

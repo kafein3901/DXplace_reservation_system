@@ -99,3 +99,17 @@ export function validateSettingValue(key, v) {
   }
   return { ok: true, value: v };
 }
+
+// 自己紹介（USR-11。rules.md 6.18）。改行（CR LF・CR）を LF にそろえ、前後の空白（改行・全角の空白を含む）を除き、
+// その後で LF 以外の制御文字（Cc、U+2028、U+2029）と長さ（コードポイントで200まで）を確かめる。
+// 除いた後に空なら value を null にする（削除）
+const FORBIDDEN_IN_INTRO = /[\p{Cc}\u{2028}\u{2029}]/u;
+const MAX_INTRO_LENGTH = 200;
+
+export function validateIntro(s) {
+  const value = s.replace(/\r\n?/g, '\n').trim();
+  // LF は受け付けるので、LF を取り除いた文字列で制御文字を探す
+  if (FORBIDDEN_IN_INTRO.test(value.replaceAll('\n', ''))) return { ok: false, code: 'INPUT_INTRO' };
+  if ([...value].length > MAX_INTRO_LENGTH) return { ok: false, code: 'INPUT_INTRO' };
+  return { ok: true, value: value === '' ? null : value };
+}

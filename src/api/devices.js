@@ -83,7 +83,7 @@ export function deviceDay({ storage, request, params, nowMin }) {
   return ok({
     date: formatDate(dayStart),
     now: formatDateTime(nowMin),
-    // 日をまたいでも切らない（画面が切って描く）。名前・期生は現在の値（USR-7）
+    // 日をまたいでも切らない（画面が切って描く）。名前・期生・自己紹介は現在の値（USR-7, USR-11）
     slots: result.slots.map((slot) => ({
       start: formatDateTime(slot.start_at),
       end: formatDateTime(slot.end_at),
@@ -91,6 +91,7 @@ export function deviceDay({ storage, request, params, nowMin }) {
       user_id: slot.user_id,
       name: slot.name,
       cohort: slot.cohort,
+      intro: slot.intro,
     })),
   });
 }
