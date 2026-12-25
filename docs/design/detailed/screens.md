@@ -66,7 +66,14 @@ public/
 | `admin/labels.js` | 2つ以上の画面で使う呼び名 |
 | `admin/auth.js`・`admin/devices.js`・`admin/reservations.js`・`admin/settings.js`・`admin/admins.js`・`admin/shared-info.js`・`admin/users.js` | 4.2〜4.8 の画面 |
 
-画面のファイルは、画面を出すたびに呼ぶ処理を `navigation.js` の `defineScreen(name, …)` に渡す。`navigation.js` は画面のファイルを `import` しないので、画面を足すときに `navigation.js` を変えなくてよい。
+画面のファイルは、画面を出すたびに呼ぶ処理を `navigation.js` の `defineScreen(name, …)` に渡す。`navigation.js` は画面のファイルを `import` しないので、画面の移り方は、画面を足しても変わらない。
+
+画面を足すときは、次のファイルを変える。
+
+1. `index.html` か `admin.html` に `<section>` を足す。上の帯から開く画面なら、`data-screen` を付けたボタンも足す。
+2. `user/` か `admin/` に画面のファイルを足し、`defineScreen` を呼ぶ。
+3. 入口の `user.js` か `admin.js` で、足したファイルを `import` する。
+4. ログインが要る利用者の画面なら、`user/navigation.js` の `NEEDS_USER` に画面の名前を足す。
 
 ## 2. 共通の動き
 

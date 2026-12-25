@@ -17,7 +17,7 @@
 |---|---|
 | `checkChange({ user, reservation, start, end, nowMin, settings, deviceActive })` | `user`：識別の組で引いた利用者（api.md 8.16。なければ `null`）。`reservation`：store が番号で引いた予約（状態を問わない。なければ `null`）。`start`・`end`：6.8 で直した、変更後の開始・終了のミリ秒（変えない側は今と同じ値）。`settings`：数値の履歴の全件（3.1）。`deviceActive`：その予約の機器の予約済・利用中の全件（その予約自身を含む） |
 
-下の表で、`r` は `reservation`、「開始を変える」は `start !== r.start_at`、「終了を変える」は `end !== r.end_at` をいう（下の「要件の読み方」）。
+下の表で、`r` は `reservation`、「開始を変える」は `start !== r.start_at`、「終了を変える」は `end !== r.end_at` をいう（[decisions.md](decisions.md)「要件の読み方」）。
 
 | 段 | 確かめること | コード |
 |---|---|---|
@@ -33,7 +33,7 @@
 受け付けるときは `{ ok: true, action }` を返す。`action` は、開始も終了も変えないなら `unchanged`、そうでなければ `change`。`api/` は `change` のときだけ `start`・`end` をそのまま `start_at`・`end_at` に書く（api.md 8.32）。
 
 - 利用中の予約の開始の変更は `RULE_START_PASSED` で断る（RSV-10）。利用中の予約の開始時刻は必ず `nowMin` 以下になっている（利用開始は開始時刻より前なら `nowMin` にし（RSV-15）、予約なしの利用は `nowMin` から始める（RSV-17））。このため RSV-11 の開始の条件だけで、RSV-10「利用中は終了時刻だけ」が守られる。状態ごとに別の判定を置かない。
-- 猶予の中の予約済（開始時刻を過ぎている）も、開始は `RULE_START_PASSED` で断り、終了だけは変えられる。開始を今と同じ値で送れば「変えない時刻」になる（下の「要件の読み方」）。
+- 猶予の中の予約済（開始時刻を過ぎている）も、開始は `RULE_START_PASSED` で断り、終了だけは変えられる。開始を今と同じ値で送れば「変えない時刻」になる（[decisions.md](decisions.md)「要件の読み方」）。
 - `RULE_START_PASSED` を `RULE_PAST` と分ける。`RULE_PAST` は新しい時刻が過去のときで、入力を直せば通る。`RULE_START_PASSED` は変更前の開始時刻を過ぎているときで、どう入力しても開始は変えられない。利用者が見分けられるようにする（RSV-27）。どう入力しても直らないものを先に確かめる。
 - 状態のコードは `STATE_NOT_RESERVED` を使わず `STATE_NOT_ACTIVE` にする。利用中も受け付けるので、「予約済でない」という意味と合わない。
 - RSV-11 の終了の条件（変更前の終了時刻になる前）は確かめない。自動の変化を反映した後のデータ（5.3）では、終了時刻が `nowMin` 以下の利用中はすでに終了になっている。予約済は `min(開始 + 猶予, 終了)` で無断不使用になるので、終了時刻が `nowMin` 以下の予約済も残っていない。段 3 を通った予約は必ず `nowMin < r.end_at` で、断る場合をテストで作れない（6.11 の段 5 と同じ考え方）。

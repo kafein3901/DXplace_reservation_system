@@ -5,6 +5,10 @@ node_modules/
 .env
 .env.*
 .dev.vars
+# 保守用の API に送るパスワード（docs/guides/maint-api.md）
+body.json
+# 使い捨ての保守用の鍵が入る（docs/guides/manual-test.md 6.1.1）
+.claude/launch.json
 
 # wrangler の作業ファイル
 .wrangler/

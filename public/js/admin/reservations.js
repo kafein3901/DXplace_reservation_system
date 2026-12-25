@@ -54,7 +54,7 @@ const OPERATIONS = {
 // 学籍番号は MNG-3 により出す（VIW-2 は管理者の画面には当てはまらない）
 function reservationRow(reservation) {
   const item = document.createElement('li');
-  const operation = OPERATIONS[reservation.status];
+  const operation = reservation.status === 'reserved' ? OPERATIONS.reserved : OPERATIONS.in_use;
   item.append(
     rowText(
       [
