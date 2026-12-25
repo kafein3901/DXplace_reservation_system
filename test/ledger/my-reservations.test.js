@@ -1,29 +1,13 @@
 // 自分の予約・取消（api.md 8.29〜8.31。RSV-7, RSV-8, VIW-6, VIW-7）
 import { describe, expect, test } from 'vitest';
-import { MIN, T10, insertReservation, rows, withLedger } from './helpers.js';
-import {
-  STUDENT,
-  TEACHER,
-  at,
-  body,
-  codeOf,
-  events,
-  req,
-  reservations,
-  reserveReq,
-  seed,
-  send,
-  setup,
-} from './reservation-helpers.js';
 import { SQL_MY_RESERVATIONS } from '../../src/store/reservations.js';
+import { MIN, T10, allEvents, codeOf, insertReservation, req, rows, send, setup, withLedger } from './helpers.js';
+import { PAST_STATES, STUDENT, TEACHER, at, body, events, reservations, reserveReq, seed } from './reservation-helpers.js';
 
 const myReq = (user, payload = STUDENT, options = {}) =>
   req('POST', '/api/my/reservations', { body: payload, user, ...options });
 const cancelReq = (user, id, payload = STUDENT, options = {}) =>
   req('POST', `/api/reservations/${id}/cancel`, { body: payload, user, ...options });
-
-const PAST_STATES = ['cancelled', 'no_show', 'finished', 'admin_cancelled', 'admin_finished'];
-const allEvents = (state) => rows(state, 'SELECT * FROM events ORDER BY id');
 
 describe('RSV-7 自分の予約の一覧', () => {
   test('RSV-7 予約済2件（別の機器）と予約なしの利用の利用中1件が開始時刻の順で出て、ほかは出ない', async () => {
