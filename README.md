@@ -26,7 +26,7 @@ Node.js は `.nvmrc` に書いたバージョンを使う。
    npm run dev
    ```
 
-4. [保守用の API を呼ぶ手順](docs/guides/maint-api.md) の3〜6で、最初の管理者を作る。手順は PowerShell で書いてある。始める前に、2 の出力の `=` より後ろを `$env:MAINT_KEY = '値'` で入れておき、`https://（システムの URL）` は `http://localhost:8787` に置き換える。終わったら、パスワードが入った `body.json` を消す。
+4. [保守用の API を呼ぶ手順](docs/guides/maint-api.md) の手順3〜6で、最初の管理者を作る。手順は PowerShell で書いてある。始める前に、2 の出力の `=` より後ろを `$env:MAINT_KEY = '値'` で入れておき、`https://（システムの URL）` は `http://localhost:8787` に置き換える。終わったら、パスワードが入った `body.json` を消す。
 5. `http://localhost:8787/admin.html` を開き、作った管理者で認証する。「機器」で機器を足し、「共有された情報」で QR コードを作る。
 6. 「共有された情報」に出た URL を新しいタブで開くと、利用者の画面を使い始められる。
 

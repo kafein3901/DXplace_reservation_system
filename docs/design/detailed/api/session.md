@@ -4,7 +4,7 @@
 
 ## `POST /api/session`（利用の開始。USR-2, ADM-3, SEC-3, SEC-4） {#start}
 
-利用者の端末が、QR コードの URL の `#k=値`（auth.md#shared-info-qr）を送り、利用を始めた証明を受け取る。経路の表（api.md#route-table）では、認証の種類は「誰でも」、包むかは「包まない」（PBKDF2 がなく、SHA-256 は準備で求めるので、確かめてから書くまでに `await` がない。auth.md#attempt-limits）。確かめる順は 4 の例外（有効な証明 → 上限 → 本文 → 値）。
+利用者の端末が、QR コードの URL の `#k=値`（auth.md#shared-info-qr）を送り、利用を始めた証明を受け取る。経路の表（api.md#route-table）では、認証の種類は「誰でも」、包むかは「包まない」（PBKDF2 がなく、SHA-256 は準備で求めるので、確かめてから書くまでに `await` がない。auth.md#attempt-limits）。確かめる順は api.md#common-checks の例外（有効な証明 → 上限 → 本文 → 値）。
 
 要求の本文：
 
@@ -24,7 +24,7 @@
 2. `clock()` で現在時刻を取る。
 3. 同期で、次の順に確かめる。
    1. `Origin`（共2）。
-   2. 有効な証明：#proof の 2 と同じく `checkUserSession` で判定する。通れば、下の 4 の「有効な証明があったとき」に進み、ii 以降を確かめない。通らなければ（`AUTH_REQUIRED`・`AUTH_REVOKED`）、断らずに ii に進む。
+   2. 有効な証明：#proof の 2 と同じく `checkUserSession` で判定する。通れば、下の手順の 4 の「有効な証明があったとき」に進み、ii 以降を確かめない。通らなければ（`AUTH_REQUIRED`・`AUTH_REVOKED`）、断らずに ii に進む。
    3. 試行の上限：`auth_failures` の、`entry = 'shared_info'`・`client = clientKey(CF-Connecting-IP)`・`windowStart(now)` の行を引き、`checkAttemptLimit(行, 200)`。
    4. 本文（共4）：JSON のオブジェクトで、`k` が文字列であること。
    5. 値：store が現在の共有された情報の行（`shared_infos` の `id` の最も大きい行。なければ `null`）を引く。1 のハッシュがあって行もあれば `equalBytes(1 のハッシュ, 行の hash)` を求め、どちらかがなければ偽とする。`checkSharedInfo(行, 一致したか)`（rules/auth.md#auth-and-limits）で判定する。
@@ -40,7 +40,7 @@
 - 有効な証明があれば、値を確かめずに成功を返す（auth.md#shared-info-qr）。新しい行も作らない。QR コードは掲示物で、来るたびに読む人が多いため。送られた値が古くても違っても成功にする。その端末はすでに現在の版で認証されている。
 - 有効な証明の確認を、上限より先にする。校内の回線では利用者が外から同じ相手に見えるので、上限に達したときに、すでに使えている端末まで止めないため（SEC-3「正規の利用者の利用を妨げない」）。その端末は認証されているので、本文の誤りを確かめる必要もない。
 - 止められた証明（古い版）は、ないものと同じに扱う。共有された情報が変わった後に新しい QR コードを読み直す流れがこれに当たる。新しい行を足し、新しい `Set-Cookie` でブラウザの値を上書きする。古い行は消さない（LOG-5）。
-- 未設定は失敗として数えない。比べる値がないので試行にならない（api.md#maint-key の `AUTH_MAINT_DISABLED` と同じ考え方）。未設定の間は `entry = 'shared_info'` の失敗の行ができないので、上限より後に確かめても結果は変わらない。順は 4 の例外（上限 → 本文 → 値）に合わせる。
+- 未設定は失敗として数えない。比べる値がないので試行にならない（api.md#maint-key の `AUTH_MAINT_DISABLED` と同じ考え方）。未設定の間は `entry = 'shared_info'` の失敗の行ができないので、上限より後に確かめても結果は変わらない。順は api.md#common-checks の例外（上限 → 本文 → 値）に合わせる。
 - 形が違う `k` も `AUTH_SHARED_INFO_WRONG` にして数える。管理者の認証（api/admin-auth.md#login）と同じく `INPUT_` を返さない。カメラが URL の一部しか読めなかったときもここに当たる。
 - 古い版の値と、まったく違う値を区別しない。区別するには過去の版のハッシュとすべて比べる必要があり、要件にもない。画面の文は「QR コードが古いか、正しくありません」とする（screens.md）。
 - 同時に届いた試行も上限をすり抜けない。3 から 4 までが同期の区間なので、包まなくても割り込まれない（auth.md#attempt-limits）。

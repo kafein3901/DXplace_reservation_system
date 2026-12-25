@@ -114,7 +114,7 @@
 | `RULE_START_PASSED` | RSV-11, RSV-10 | 時間帯の変更（`POST /api/reservations/{id}/change`） | 4 | 開始時刻を変えようとしたが、変更前の開始時刻が `nowMin` 以前（ちょうど開始時刻の分を含む）。利用中の予約の開始の変更（RSV-10）、猶予の中の予約済の開始の変更を含む。`RULE_PAST` より先に確かめる（rules/reservation-change.md#change） |
 | `RULE_TIME_ORDER` | TIM-7, RSV-5 | 確保（`POST /api/reservations`）、時間帯の変更（`POST /api/reservations/{id}/change`） | 5 | 終了が開始より後でない。時間帯の変更では、変えない側の保存してある時刻と合わせて比べる。利用終了には当てはめない（TIM-7）。予約なしの利用では返さない（開始が `nowMin` なので段 4 を通れば必ず成り立つ。rules/walk-ins.md#create） |
 | `RULE_ADMIN_ID_DUPLICATE` | ADM-2, RSV-23 | 管理者の作成（保守用・管理者の画面から） | 8 | そろえた後の管理者の ID が、ほかの管理者（削除した管理者を含む）の ID と同じ（rules/admins.md#decisions-on-admins） |
-| `RULE_ADMIN_SELF_RESET` | ADM-2 | パスワードの設定し直し（管理者の画面からの `POST /api/admin/admins/{id}/reset-password`。保守用では返さない） | 8 | 対象が操作した管理者自身。自分のパスワードの変更はrequirements.md#out-of-scope で除かれており、設定し直しは「他の管理者」が行う（ADM-2。rules/admins.md#decisions-on-admins、api/admins.md#reset-password） |
+| `RULE_ADMIN_SELF_RESET` | ADM-2 | パスワードの設定し直し（管理者の画面からの `POST /api/admin/admins/{id}/reset-password`。保守用では返さない） | 8 | 対象が操作した管理者自身。自分のパスワードの変更は requirements.md#out-of-scope で除かれており、設定し直しは「他の管理者」が行う（ADM-2。rules/admins.md#decisions-on-admins、api/admins.md#reset-password） |
 | `RULE_ADMIN_LAST` | ADM-2, RSV-23 | 管理者の削除（`POST /api/admin/admins/{id}/delete`） | 8 | 削除していない管理者が対象の1人だけ（最後の1人）。自分自身の削除でも同じ（rules/admins.md#decisions-on-admins、api/admins.md#delete） |
 | `RULE_USER_DUPLICATE` | USR-3, USR-4, RSV-23 | 登録（`POST /api/me/register`） | 8 | 送られた識別の組（生徒か教員か・そろえた学籍番号）の利用者がすでにいる。名前・期生が同じでも断る（rules/users.md#register-login-change、api/me.md#register） |
 | `RULE_DEVICE_NAME_DUPLICATE` | MNG-1, RSV-23 | 機器の追加・名前の変更 | 8 | 前後の空白を除いた名前が、削除していないほかの機器の名前と完全に一致する（全角・大小はそろえない。rules/devices.md#create-rename-delete） |

@@ -21,7 +21,7 @@
 - 管理者の認証は止めない（ADM-3）。`admin_sessions` に触れない。
 - 利用を始めた端末は版で止まる。`user_sessions` の行は消さず、書き換えもしない。始めた版が現在の版と違う証明は、利用者の API で `AUTH_REVOKED` になる（auth.md#proof。確かめ方は api/session.md#proof）。
 - 値の扱い（SEC-4）。台帳はハッシュだけを保存する。値は応答の本文にだけ入れ、記録・`console` に出さない（api.md#response）。応答には、ほかの応答と同じく `Cache-Control: no-store` が付く。応答が届かなかった（通信の断など）ときも行は足されているので、値はもうどこからも取り出せない。管理者はもう一度この操作をする（ADM-3「わからなくなったら設定し直す」）。
-- URL は画面が作る。利用者の画面の URL の後ろに `#k=値` を付ける（auth.md#shared-info-qr）。台帳は利用者の画面のパスを知らなくてよい。QR コードの描き方と、押す前の確かめを置くかは screens.md で決める（影響範囲の事前表示はrequirements.md#out-of-scope で除かれている）。
+- URL は画面が作る。利用者の画面の URL の後ろに `#k=値` を付ける（auth.md#shared-info-qr）。台帳は利用者の画面のパスを知らなくてよい。QR コードの描き方と、押す前の確かめを置くかは screens.md で決める（影響範囲の事前表示は requirements.md#out-of-scope で除かれている）。
 
 応答の `data`：
 

@@ -1,7 +1,7 @@
 # 記録の持ち方
 
 - 関係する要件：LOG-1〜LOG-6, USR-7, USR-11, VIW-6, SEC-3, SEC-4, SEC-5, PRE-2, NFR-3, FUT-4
-- 前提：[domain-model.md#events](domain-model.md)（記録のまとまり）、[auth.md#attempt-limits](auth.md)（失敗を数える表が失敗の記録を兼ねる）、[platform-selection.md](platform-selection.md)（DO の SQLite に置く。管理画面から SQL で見られる。実測の結果 1）
+- 前提：[domain-model.md#events](domain-model.md)（記録のまとまり）、[auth.md#attempt-limits](auth.md)（失敗を数える表が失敗の記録を兼ねる）、[platform-selection.md](platform-selection.md)（DO の SQLite に置く。管理画面から SQL で見られる。platform-selection.md#data-store）
 
 ## 決定 {#decisions}
 

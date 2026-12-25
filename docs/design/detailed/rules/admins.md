@@ -14,7 +14,7 @@
 
 - どれも受け付けるときは `{ ok: true }` だけを返す（rules.md#return-value の「ルールで決まる値」はない）。
 - 段 1（入力の形式）は `api/` が #input の関数で先に確かめる。作成では段 2〜7 に当たるものがない。設定し直し・削除では段 3〜7 に当たるものがない。
-- 自分自身のパスワードは設定し直せない。ADM-2 は「他の管理者が設定し直せる」とし、自分のパスワードを変える機能はrequirements.md#out-of-scope で除かれている（api/admins.md#reset-password）。保守用の API は `actorAdminId` に `null` を渡すので、この段 8 で断らない。段 8 に置くのは、段 3〜7 に当たらず、対象がいることを確かめた後にするため。
+- 自分自身のパスワードは設定し直せない。ADM-2 は「他の管理者が設定し直せる」とし、自分のパスワードを変える機能は requirements.md#out-of-scope で除かれている（api/admins.md#reset-password）。保守用の API は `actorAdminId` に `null` を渡すので、この段 8 で断らない。段 8 に置くのは、段 3〜7 に当たらず、対象がいることを確かめた後にするため。
 - 自分自身は削除できる（ADM-2）。`checkAdminDelete` は操作した管理者を受け取らない。
 - 最後の1人の数え方は rules が持つ（rules.md#store-and-rules）。store は削除していない管理者を全件渡し（数人なので小さい）、件数を SQL で数えない。段 2 を通った `admin` は削除していないので必ず `activeAdmins` に入っており、1件以下なら対象が最後の1人。
 - 同時の削除（RSV-23）は、判定から書き込みまでの間に `await` がないので割り込まれない（api/admins.md#delete）。

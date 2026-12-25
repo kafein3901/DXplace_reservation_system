@@ -39,7 +39,7 @@
 | 登録とログインを1つの API にし、名前の有無で分ける（`POST /api/me` を残す） | 断る理由と記録の有無が中身の組み合わせで変わる（screens-and-api.md#acting-user） |
 | 予約状況（`GET /api/devices/{id}/day`）を機器の機能に含める | 予約の状態・日の範囲の部品を先に作ることになり、予約がないうちは手で確かめられない（api/devices.md#user-list） |
 | 管理者の機器の一覧に、削除した機器も出す | 要件にない。削除した機器は記録と行に残る（api/devices.md#admin-list） |
-| 機器の削除の応答で、取り消した予約の件数を返す | 要件にない。影響範囲の事前表示はrequirements.md#out-of-scope で除かれている（api/devices.md#delete） |
+| 機器の削除の応答で、取り消した予約の件数を返す | 要件にない。影響範囲の事前表示は requirements.md#out-of-scope で除かれている（api/devices.md#delete） |
 | 機器の追加・名前の変更・削除で、段 2・段 8 で断ったときに反映した自動の変化も取り消す | 反映は操作と関係なく正しい変化で、取り消すと次の要求でまた反映するだけになる（api/devices.md#create） |
 | 機器の削除の記録で、取消を機器の削除より先に書く | 記録を番号の順に読んだときに、原因（機器の削除）より先に結果が出る（api/devices.md#delete） |
 | 予約状況の SQL で、表示する状態だけを引く | VIW-1 の判定が SQL に入る（rules.md#store-and-rules）。その日にかかる予約だけなので、絞らなくても小さい（api/reservations.md#day） |

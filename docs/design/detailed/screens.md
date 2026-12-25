@@ -93,7 +93,7 @@ public/
 
 ### 文の出し方（`messages.js`） {#messages}
 
-- `messageFor(code, screen)` が文を返す（`screen` の扱いは 5 の頭）。表にないコードと `null` には汎用の文を返す（error-codes.md#rules）。
+- `messageFor(code, screen)` が文を返す（`screen` の扱いは screens/messages.md の冒頭）。表にないコードと `null` には汎用の文を返す（error-codes.md#rules）。
 - 汎用の文は2つ。
 
 | 場合 | 文 |
@@ -101,7 +101,7 @@ public/
 | `code` が `null`、または表にないコード | うまくいきませんでした。時間をおいてもう一度試してください。 |
 | `NOT_FOUND_API` | 画面が古い可能性があります。再読み込みしてください。（api.md#version-mismatch の版の食い違い） |
 
-- そのほかのコードの文は 5 の表に書く。
+- そのほかのコードの文は screens/messages.md の表に書く。
 
 ### 文を出す場所 {#message-area}
 
@@ -226,7 +226,7 @@ public/
 
 `dxp_device` の古さ（VIW-5、design-values.md）は、次のように判定する。
 
-- 置いてから30分を過ぎたものは古いとみなし、使わずに消す。置いた時刻と今の時刻は、どちらも `/api/session` の応答の `now_ms`（api/session.md#start・api/session.md#status）で比べる（screens-and-api.md#time-format）。置くときも、そのとき得た `now_ms` を置いた時刻（`saved_at`）にする。比べるときは、利用を始めた応答（#on-open の 2・#user）の `now_ms` から `saved_at` を引いた値が 1,800,000（30分のミリ秒）を超えれば古いとする。端末の時計（`Date.now()`）は使わない（#display-rules）。
+- 置いてから30分を過ぎたものは古いとみなし、使わずに消す。置いた時刻と今の時刻は、どちらも `/api/session` の応答の `now_ms`（api/session.md#start・api/session.md#status）で比べる（screens-and-api.md#time-format）。置くときも、そのとき得た `now_ms` を置いた時刻（`saved_at`）にする。比べるときは、利用を始めた応答（#open-index の 2・3）の `now_ms` から `saved_at` を引いた値が 1,800,000（30分のミリ秒）を超えれば古いとする。端末の時計（`Date.now()`）は使わない（#display-rules）。
 - `now_ms` が届かないことがある。`/api/session` が断られた（`POST` の `AUTH_*`・`LIMIT_ATTEMPTS`・`INPUT_BODY` など。断る応答には `now_ms` がない）・届かなかった・500 を返したときは、控えを置かず、置いてある控えも使わず消さずに残す（#on-open の 4）。次に `/api/session` が成功したときの `now_ms` で比べ、そこで古ければ消す。
 - 開こうとしている機器を控えるときは、前の控えを置き換える（1つだけ持つ）。
 

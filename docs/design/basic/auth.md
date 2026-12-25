@@ -1,7 +1,7 @@
 # 認証
 
 - 関係する要件：USR-1, USR-2, ADM-1〜ADM-3, SEC-2〜SEC-5, LOG-4, PRE-8, PRE-11, NFR-1
-- 前提：[architecture.md](architecture.md)（認証は台帳の手順 2 で確かめる。証明は Cookie）、[time-and-concurrency.md](time-and-concurrency.md)（PBKDF2 の計算は `blockConcurrencyWhile` で包む）、[platform-selection.md](platform-selection.md)（PBKDF2 の反復回数の実測。実測の結果 2）
+- 前提：[architecture.md](architecture.md)（認証は台帳の手順 2 で確かめる。証明は Cookie）、[time-and-concurrency.md](time-and-concurrency.md)（PBKDF2 の計算は `blockConcurrencyWhile` で包む）、[platform-selection.md](platform-selection.md)（PBKDF2 の反復回数の実測。platform-selection.md#pbkdf2-iterations）
 
 ここで決めた値は [design-values.md](design-values.md) にも載せる。
 

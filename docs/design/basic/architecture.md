@@ -153,7 +153,7 @@ package.json
 - 有料プランや従量課金を有効にする設定を入れない（PRE-2。platform-selection.md の PRE-2 の行、testing-and-deploy.md#cost）。
 - コードは HTML / CSS / JavaScript の一般的な知識で読めるものにする（PRE-5）。ライブラリやツール（依存）を新しく加えるときは、理由と代わりの案を示して開発者に確認をとる。
 - 秘密情報（鍵、接続情報、`.env`、`.dev.vars` など）はコミットせず、リポジトリの外か Git が無視するファイル（`.gitignore` に書いたもの）に置く。
-- 要件にない機能は作らない。requirements.md#out-of-scopeに挙げたものも作らない。基盤と設計は、requirements.md#future（FUT-1〜FUT-8）を作り直しなしで受け入れられるものにする（#future-changes）。
+- 要件にない機能は作らない。requirements.md#out-of-scope に挙げたものも作らない。基盤と設計は、requirements.md#future（FUT-1〜FUT-8）を作り直しなしで受け入れられるものにする（#future-changes）。
 - リポジトリの `archive/v1` ブランチは参照しない。
 
 ## 採らなかった案 {#rejected}

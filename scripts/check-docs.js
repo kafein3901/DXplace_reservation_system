@@ -13,7 +13,7 @@ const NAMED = /^docs\/(requirements\.md|guides\/|design\/(basic|detailed)\/)/;
 // まだコミットしていない新しいファイルも対象にする。消したファイルは一覧に残るので除く
 const files = execFileSync('git', ['ls-files', '-z', '--cached', '--others', '--exclude-standard'], { encoding: 'utf8' })
   .split('\0')
-  .filter((path) => /\.(md|js|html|css|jsonc|yml)$/.test(path) && !path.includes('/vendor/') && existsSync(path));
+  .filter((path) => /(\.(md|js|html|css|jsonc|yml)|^\.gitignore)$/.test(path) && !path.includes('/vendor/') && existsSync(path));
 
 const problems = [];
 const report = (path, line, message) => problems.push(`${path}:${line} ${message}`);
@@ -63,14 +63,14 @@ for (const [path, lines] of contents) {
     const at = index + 1;
 
     // api/reservations.md#create の形
-    for (const [, name, section] of line.matchAll(/((?:[\w-]+\/)*[\w-]+\.md)#([a-z][a-z0-9-]*)/g)) {
+    for (const [, name, section] of line.matchAll(/((?:[\w-]+\/)*[\w-]+\.md)#([\w-]+)/g)) {
       const target = findDocument(name);
       if (!target) report(path, at, `文書がない：${name}`);
       else if (!sections.get(target).has(section)) report(path, at, `節がない：${name}#${section}`);
     }
 
-    // 番号で節を指す、前の形
-    for (const [old] of line.matchAll(/[\w-]+\.md[`)]* ?\d+(\.\d+)*(?![\d.]*[つ件個])/g)) report(path, at, `節を番号で指している：${old}`);
+    // 文書名か「上の」「下の」の後ろに番号だけを書いて、節を指す形。手順を指すときは「手順の 6」「#create の 6」と書く
+    for (const [old] of line.matchAll(/[\w-]+\.md[`)]*[ 「の]*\d+(\.\d+)*(?![\d.]*[つ件個])|[（、。][上下]の \d+(\.\d+)*(?![\d.]*[つ件個])/g)) report(path, at, `節を番号で指している：${old}`);
 
     // 要件の ID
     for (const [id] of line.matchAll(/\b(?:PRE|USR|ADM|TIM|RSV|VIW|MNG|LOG|SEC|NFR|FUT|OPN)-\d+\b/g)) {
@@ -79,8 +79,8 @@ for (const [path, lines] of contents) {
 
     if (!path.endsWith('.md')) return;
 
-    // 同じ文書の節（#create）。`#k=` のようなコードの中は読まない
-    for (const [, section] of line.replace(/`[^`]*`/g, '').matchAll(/(?<![\w.(/{])#([a-z][a-z0-9-]*)/g)) {
+    // 同じ文書の節（#create）と、[表示](#create) のリンク。`#k=` のようなコードの中は読まない
+    for (const [, section] of line.replace(/`[^`]*`/g, '').matchAll(/(?<![\w./{])#([a-z][\w-]*)/g)) {
       if (!sections.get(path).has(section)) report(path, at, `節がない：#${section}`);
     }
 

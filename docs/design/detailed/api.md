@@ -3,7 +3,7 @@
 - 関係する要件：PRE-5, PRE-11, USR-1〜USR-11, ADM-1〜ADM-3, TIM-1〜TIM-7, RSV-2〜RSV-27, VIW-1〜VIW-7, MNG-1〜MNG-4, LOG-1〜LOG-5, SEC-2〜SEC-4, NFR-3, NFR-4, FUT-1, FUT-4, FUT-5
 - 前提：[architecture.md#components](../basic/architecture.md), [architecture.md#request-flow](../basic/architecture.md), [architecture.md#code-layout](../basic/architecture.md)（Worker は渡すだけ、手順 1〜7）、[screens-and-api.md#acting-user](../basic/screens-and-api.md)・[screens-and-api.md#api-list](../basic/screens-and-api.md)・[screens-and-api.md#time-format](../basic/screens-and-api.md)・[screens-and-api.md#response-format](../basic/screens-and-api.md)（API の一覧、応答の形）、[auth.md#entrances](../basic/auth.md), [auth.md#proof](../basic/auth.md), [auth.md#school-account](../basic/auth.md), [auth.md#attempt-limits](../basic/auth.md)（入口の種類、Cookie と Origin、保守用の鍵、試行の制限）、[time-and-concurrency.md#current-time](../basic/time-and-concurrency.md), [time-and-concurrency.md#exclusion](../basic/time-and-concurrency.md)（時刻を取る位置、`blockConcurrencyWhile`）、[error-codes.md](error-codes.md)、[schema.md#migrations](schema.md)（版の適用）
 
-ここでは、すべての API に共通の受け渡しの形、Worker と台帳の受け渡し、デプロイの直後の版の食い違いへの備え、保守用の API の `curl` 手順の形を決める。API ごとの入出力と返しうるコードは 8 に書く。
+ここでは、すべての API に共通の受け渡しの形、Worker と台帳の受け渡し、デプロイの直後の版の食い違いへの備え、保守用の API の `curl` 手順の形を決める。API ごとの入出力と返しうるコードは、#api-docs の表にある文書に書く。
 
 ## 応答の形 {#response}
 
@@ -59,7 +59,7 @@ API は1つの表に並べる。1行が1つの API。
 | 包むか | 処理全体を `blockConcurrencyWhile` で包むか（PBKDF2 を使う操作だけ。time-and-concurrency.md#exclusion）。省略は偽 |
 | 処理 | `src/api/` の関数 |
 | 本文を自分で確かめるか | #common-checks の例外（利用の開始・管理者の認証）だけ真。真なら `handle` は共4 を確かめず、読んだ結果（壊れていたかの印を含む）をそのまま処理に渡し、処理が上限 → 本文 → 認証の値の順に確かめる |
-| API ごとの準備 | 省略できる。`await` が要る、その API だけの準備（管理者の認証の新しい証明とダミーのソルト。api/admin-auth.md#login の 1）。#request で、要求と読んだ本文（壊れていたかの印を含む）を渡して呼び、結果を処理に渡す（利用の開始の `k` のハッシュは本文から求めるため。api/session.md#start の 1） |
+| API ごとの準備 | 省略できる。`await` が要る、その API だけの準備（管理者の認証の新しい証明とダミーのソルト。api/admin-auth.md#login の 1）。下の手順の 2 で、要求と読んだ本文（壊れていたかの印を含む）を渡して呼び、結果を処理に渡す（利用の開始の `k` のハッシュは本文から求めるため。api/session.md#start の 1） |
 
 - 後の2列を置くのは、共通の流れ（共2 → 共3 → 共4）のまま、#common-checks の例外の順（上限 → 本文 → 認証の値）を処理の関数に任せるため。採らなかった案：認証の種類に「管理者の認証」を足し、共3 で上限だけを確かめる。利用の開始の「有効な証明があれば上限より先に成功」（api/session.md#start）が入らず、そのときにまた別の仕組みが要る。
 - 管理者の API の期限を延ばすのも `handle` で行う（api/admin-auth.md#proof）。認証の種類が「管理者」で共3 を通った応答に、`Set-Cookie: adminCookie(受け取った値)` を付ける。処理がすでに `Set-Cookie` を付けた応答（認証を解く・自分自身の削除の `clearAdminCookie()`）と 500 には付けない。API ごとに書き忘れないよう1か所にまとめる。
@@ -96,7 +96,7 @@ API ごとの関数が共通に使う部品は、`src/api/` の次のファイ�
 
 1. store が、予約済・利用中のうち開始時刻が `nowMin` 以下の予約を引く（`reservations_status_start`。rules.md#reservations-from-store、schema.md#indexes）。数値の履歴の全件も引く。
 2. `dueTransitions(予約, 履歴, nowMin)`（rules.md#due-transitions）を呼ぶ。
-3. 返された順に1件ずつ、予約の `status` を移る先（`no_show`・`finished`）にし、同じ `UPDATE` で `released_at` を起きる時刻（ルール上の時刻。#common-checks の `at` と同じ値。schema.md#reservations）にする。`start_at`・`end_at`・`cause`・`walk_in` は変えない（RSV-16 の無断不使用も、RSV-19 の終了も、終了時刻はもとのまま）。
+3. 返された順に1件ずつ、予約の `status` を移る先（`no_show`・`finished`）にし、同じ `UPDATE` で `released_at` を起きる時刻（ルール上の時刻。下の手順の 4 の `at` と同じ値。schema.md#reservations）にする。`start_at`・`end_at`・`cause`・`walk_in` は変えない（RSV-16 の無断不使用も、RSV-19 の終了も、終了時刻はもとのまま）。
 4. 1件ごとに `events` に1行書く。`at` は起きる時刻（ルール上の時刻。RSV-21）、`actor_kind = 'auto'`、`kind = 'reservation_status'`、`reservation_id`・`device_id`・`user_id` はその予約の値、`actor_admin_id`・`admin_id` は `NULL`、`detail` は `{"from": 前の状態, "to": 移る先}`（時刻を書き換えないので `start_at`・`end_at` は入れない。schema.md#events）。
 
 - 反映した結果は、その要求が後で断られても残る（各 API の「反映した自動の変化は残る」）。例外が起きたときだけ、`transactionSync` が取り消す（time-and-concurrency.md#exclusion）。
