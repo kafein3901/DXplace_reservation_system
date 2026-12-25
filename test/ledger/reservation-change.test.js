@@ -1,24 +1,21 @@
-// 時間帯の変更（api.md 8.32・8.33。RSV-9〜RSV-12, RSV-3, RSV-6, RSV-23, TIM-6, LOG-3）。時計は 10:00:30（nowMin = 10:00）
+// 時間帯の変更（api/reservation-change.md#change・api/reservation-change.md#test-points。RSV-9〜RSV-12, RSV-3, RSV-6, RSV-23, TIM-6, LOG-3）。時計は 10:00:30（nowMin = 10:00）
 import { describe, expect, test } from 'vitest';
-import { T10, insertReservation, rows, withLedger } from './helpers.js';
+import { T10, allEvents, codeOf, insertReservation, req, send, setSetting, setup, withLedger } from './helpers.js';
 import {
   DAY,
+  PAST_STATES,
   STUDENT,
   TEACHER,
   at,
   body,
-  codeOf,
   events,
-  req,
   reservations,
   reserveReq,
   seed,
-  send,
-  setup,
+  snapshot,
 } from './reservation-helpers.js';
 
 const NOW_AT = T10 + 30_000;
-const PAST_STATES = ['cancelled', 'no_show', 'finished', 'admin_cancelled', 'admin_finished'];
 
 // 本文。時刻は 2026-11-20 の日本時間の HH:mm
 const change = (start, end, who = STUDENT) => ({ ...who, start: `${DAY}T${start}`, end: `${DAY}T${end}` });
@@ -27,10 +24,6 @@ const changeReq = (user, id, payload, options = {}) =>
 const sendAt = (ledger, request, time = NOW_AT) => send(ledger, request, { at: time });
 const myReq = (user) => req('POST', '/api/my/reservations', { body: STUDENT, user });
 const cancelReq = (user, id) => req('POST', `/api/reservations/${id}/cancel`, { body: STUDENT, user });
-const allEvents = (state) => rows(state, 'SELECT * FROM events ORDER BY id');
-const snapshot = (state) => ({ reservations: reservations(state), events: allEvents(state) });
-const setSetting = (state, key, value, effectiveAt) =>
-  state.storage.sql.exec('INSERT INTO settings (key, value, effective_at) VALUES (?, ?, ?)', key, value, effectiveAt);
 
 describe('RSV-9 予約済の時間帯の変更', () => {
   test('RSV-9 本人の予約済 [11:00, 12:00) を [13:00, 14:30) にすると時刻だけが変わり、記録が1行できる', async () => {

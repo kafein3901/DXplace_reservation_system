@@ -7,7 +7,7 @@
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-  <!-- 上の帯（screens.md 4.1）。認証の画面では隠す -->
+  <!-- 上の帯（screens/admin.md#overview）。認証の画面では隠す -->
   <nav id="bar" hidden>
     <button type="button" data-screen="devices">機器</button>
     <button type="button" data-screen="reservations">予約の管理</button>
@@ -19,7 +19,7 @@
     <span id="admin-label"></span>
   </nav>
 
-  <!-- 認証（screens.md 4.2。ADM-2） -->
+  <!-- 認証（screens/admin.md#login。ADM-2） -->
   <section id="screen-login" hidden>
     <h1>管理者の認証</h1>
     <p class="message"></p>
@@ -30,7 +30,7 @@
     </form>
   </section>
 
-  <!-- 機器（screens.md 4.3。MNG-1, MNG-2, VIW-5）。名前の欄に maxlength は付けない（コードポイントで数えるため） -->
+  <!-- 機器（screens/admin.md#devices。MNG-1, MNG-2, VIW-5）。名前の欄に maxlength は付けない（コードポイントで数えるため） -->
   <section id="screen-devices" hidden>
     <h1>機器</h1>
     <p class="message"></p>
@@ -49,7 +49,7 @@
     </form>
   </section>
 
-  <!-- 予約の管理（screens.md 4.4。MNG-3） -->
+  <!-- 予約の管理（screens/admin.md#reservations。MNG-3） -->
   <section id="screen-reservations" hidden>
     <h1>予約の管理</h1>
     <p class="message"></p>
@@ -60,7 +60,7 @@
     <ul id="manage-list" class="list"></ul>
   </section>
 
-  <!-- 数値（screens.md 4.5。RSV-25, RSV-26）。行ごとに保存し、1回に1つだけ送る（api.md 8.42） -->
+  <!-- 数値（screens/admin.md#settings。RSV-25, RSV-26）。行ごとに保存し、1回に1つだけ送る（api/settings.md#change） -->
   <section id="screen-settings" hidden>
     <h1>数値</h1>
     <p>変更は今から有効です。確保済みの予約は取り消されません。猶予は、それぞれの予約の開始時刻の時点の値が使われます。</p>
@@ -86,7 +86,7 @@
     </ul>
   </section>
 
-  <!-- 利用者の自己紹介（screens.md 4.8。USR-11, LOG-4） -->
+  <!-- 利用者の自己紹介（screens/admin.md#user-intros。USR-11, LOG-4） -->
   <section id="screen-users" hidden>
     <h1>利用者の自己紹介</h1>
     <p class="message"></p>
@@ -95,7 +95,7 @@
     <ul id="users-list" class="list"></ul>
   </section>
 
-  <!-- 管理者のアカウント（screens.md 4.6。ADM-2） -->
+  <!-- 管理者のアカウント（screens/admin.md#admins。ADM-2） -->
   <section id="screen-admins" hidden>
     <h1>管理者</h1>
     <p class="message"></p>
@@ -117,7 +117,7 @@
     <p>パスワードは15〜128文字の半角の英数字と記号です。人が考えた値は推測されやすいので、パスワード管理のアプリなどでランダムに作った値を使ってください。</p>
   </section>
 
-  <!-- 共有された情報（screens.md 4.7。ADM-3） -->
+  <!-- 共有された情報（screens/admin.md#shared-info。ADM-3） -->
   <section id="screen-shared-info" hidden>
     <h1>共有された情報</h1>
     <p>押すと新しい値を作り、QR コードを表示します。今までの QR コードは使えなくなり、それで利用を始めた端末もすべて止まります。確保済みの予約は変わりません。QR コードはここで1回だけ表示されます。</p>
@@ -127,7 +127,7 @@
     <p id="shared-info-url" class="url" hidden></p>
   </section>
 
-  <!-- qrcode-generator はグローバル変数 qrcode を作るので、admin.js より前にふつうの script で読む（screens.md 1.1） -->
+  <!-- qrcode-generator はグローバル変数 qrcode を作るので、admin.js より前にふつうの script で読む（screens.md#loading） -->
   <script src="js/vendor/qrcode.js"></script>
   <script type="module" src="js/admin.js"></script>
 </body>

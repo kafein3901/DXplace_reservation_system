@@ -1,17 +1,18 @@
-// 管理者の表（docs/design/detailed/schema.md 2.5。ADM-2）
+// 管理者の表（docs/design/detailed/schema.md#admins。ADM-2）
 // 行は消さない。削除は deleted_at を入れる形（LOG-2）
+import { findOne } from './query.js';
 
 const COLUMNS = `id, login_id, display_name, password_hash, password_salt, password_iterations,
   password_version, created_at, deleted_at`;
 
 // そろえた後の ID で引く。削除した行も含む。なければ null
 export function findAdminByLoginId(sql, loginId) {
-  return sql.exec(`SELECT ${COLUMNS} FROM admins WHERE login_id = ?`, loginId).toArray()[0] ?? null;
+  return findOne(sql, `SELECT ${COLUMNS} FROM admins WHERE login_id = ?`, loginId);
 }
 
 // 番号で引く。削除した行も含む。なければ null
 export function findAdminById(sql, id) {
-  return sql.exec(`SELECT ${COLUMNS} FROM admins WHERE id = ?`, id).toArray()[0] ?? null;
+  return findOne(sql, `SELECT ${COLUMNS} FROM admins WHERE id = ?`, id);
 }
 
 // 削除していない管理者を番号の順（作った順）に引く
@@ -42,7 +43,7 @@ export function insertAdmin(sql, { loginId, displayName, passwordHash, passwordS
     .one().id;
 }
 
-// パスワードを上書きし、版を1増やす。前の版の証明はすべて止まる（auth.md 3）
+// パスワードを上書きし、版を1増やす。前の版の証明はすべて止まる（auth.md#proof）
 export function updateAdminPassword(sql, id, { passwordHash, passwordSalt, passwordIterations }) {
   sql.exec(
     `UPDATE admins

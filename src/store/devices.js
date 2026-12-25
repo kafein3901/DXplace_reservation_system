@@ -1,5 +1,6 @@
-// 機器の表（docs/design/detailed/schema.md 2.2。MNG-1, MNG-2）
+// 機器の表（docs/design/detailed/schema.md#devices。MNG-1, MNG-2）
 // 行は消さない。削除は deleted_at を書くだけで、名前は削除の時点のまま残す（LOG-2）
+import { findOne } from './query.js';
 
 const COLUMNS = 'id, name, created_at, deleted_at';
 
@@ -10,13 +11,13 @@ export function listCurrentDevices(sql) {
 
 // 番号で引く。削除した行も含む。なければ null
 export function findDevice(sql, id) {
-  return sql.exec(`SELECT ${COLUMNS} FROM devices WHERE id = ?`, id).toArray()[0] ?? null;
+  return findOne(sql, `SELECT ${COLUMNS} FROM devices WHERE id = ?`, id);
 }
 
 // 削除していない機器から、名前が完全に一致する行を引く。なければ null。
-// name は前後の空白を除いた値。全角・半角、大文字・小文字はそろえない（rules.md 6.7）
+// name は前後の空白を除いた値。全角・半角、大文字・小文字はそろえない（rules/devices.md#create-rename-delete）
 export function findCurrentDeviceByName(sql, name) {
-  return sql.exec(`SELECT ${COLUMNS} FROM devices WHERE deleted_at IS NULL AND name = ?`, name).toArray()[0] ?? null;
+  return findOne(sql, `SELECT ${COLUMNS} FROM devices WHERE deleted_at IS NULL AND name = ?`, name);
 }
 
 // 1行足し、足した行を返す

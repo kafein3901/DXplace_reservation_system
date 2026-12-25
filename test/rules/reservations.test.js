@@ -1,4 +1,4 @@
-// 確保・予約なしの利用・自分の予約・取消・時間帯の変更・利用開始・利用終了（rules.md 6.10〜6.15）。時刻は nowMin = 10:00、上限は初期値（3件、1440分）
+// 確保・予約なしの利用・自分の予約・取消・時間帯の変更・利用開始・利用終了（rules/reservations.md#create・rules/walk-ins.md#create・rules/my-reservations.md#list-and-cancel・rules/reservation-change.md#change・rules/reservation-begin-finish.md）。時刻は nowMin = 10:00、上限は初期値（3件、1440分）
 import { describe, expect, test } from 'vitest';
 import {
   checkBegin,
@@ -502,7 +502,7 @@ describe('RSV-12 変更の長さ（checkChangeLength）', () => {
 
 describe('RSV-9 時間帯の変更（checkChange）', () => {
   const USER = { id: 1 };
-  // start・end を省くと今の値（変えない時刻）。reservation は deviceActive にも入れる（その予約自身を含む。api.md 8.32）
+  // start・end を省くと今の値（変えない時刻）。reservation は deviceActive にも入れる（その予約自身を含む。api/reservation-change.md#change）
   const change = ({ user = USER, reservation, start, end, settings = SETTINGS, others = [] }) =>
     checkChange({
       user,

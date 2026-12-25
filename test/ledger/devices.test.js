@@ -1,26 +1,6 @@
-// 機器（api.md 8.18〜8.23）
-import { env } from 'cloudflare:test';
+// 機器（api/devices.md）
 import { describe, expect, test } from 'vitest';
-import { buildRoutes } from '../../src/api/routes.js';
-import { sha256 } from '../../src/lib/hash.js';
-import { MIN, ORIGIN, T10, fixedClock, insertReservation, rows, withLedger } from './helpers.js';
-
-const PASSWORD = 'Correct-Horse-Battery-01';
-
-// 速い計算の関数に差し替える（PBKDF2 はこの機能の対象ではない）
-const routes = buildRoutes({ derivePassword: (password, salt) => sha256(`${password}:${[...salt].join(',')}`) });
-
-function req(method, path, { body, user, admin, origin = ORIGIN } = {}) {
-  const headers = { 'CF-Connecting-IP': '192.0.2.1' };
-  if (origin !== null) headers.Origin = origin;
-  const cookies = [];
-  if (user !== undefined) cookies.push(`__Host-dxp_user=${user}`);
-  if (admin !== undefined) cookies.push(`__Host-dxp_admin=${admin}`);
-  if (cookies.length > 0) headers.Cookie = cookies.join('; ');
-  const init = { method, headers };
-  if (body !== undefined) init.body = typeof body === 'string' ? body : JSON.stringify(body);
-  return new Request(`${ORIGIN}${path}`, init);
-}
+import { MIN, T10, codeOf, fastRoutes, fixedClock, insertReservation, req, rows, send, setup, withLedger } from './helpers.js';
 
 const adminListReq = (admin) => req('GET', '/api/admin/devices', { admin });
 const userListReq = (user) => req('GET', '/api/devices', { user });
@@ -28,32 +8,6 @@ const createReq = (admin, body, options = {}) => req('POST', '/api/admin/devices
 const renameReq = (admin, id, body, options = {}) =>
   req('POST', `/api/admin/devices/${id}/rename`, { body, admin, ...options });
 const deleteReq = (admin, id, options = {}) => req('POST', `/api/admin/devices/${id}/delete`, { body: {}, admin, ...options });
-
-async function send(ledger, request, { at = T10 } = {}) {
-  const response = await ledger.handle(request, fixedClock(at), routes);
-  return { status: response.status, body: await response.json(), setCookie: response.headers.get('Set-Cookie') };
-}
-
-const codeOf = (result) => result.body.error?.code;
-
-// 管理者を作って認証し、共有された情報を設定し、利用を始める
-async function setup(ledger) {
-  const created = await send(
-    ledger,
-    new Request(`${ORIGIN}/api/maint/admins`, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${env.MAINT_KEY}` },
-      body: JSON.stringify({ login_id: 'tanaka', display_name: '田中 太郎', password: PASSWORD }),
-    }),
-  );
-  expect(created.status).toBe(200);
-  const login = await send(ledger, req('POST', '/api/admin/login', { body: { login_id: 'tanaka', password: PASSWORD } }));
-  const admin = /^__Host-dxp_admin=([^;]*);/.exec(login.setCookie)[1];
-  const shared = await send(ledger, req('POST', '/api/admin/shared-info', { body: {}, admin }));
-  const started = await send(ledger, req('POST', '/api/session', { body: { k: shared.body.data.value } }));
-  const user = /^__Host-dxp_user=([^;]*);/.exec(started.setCookie)[1];
-  return { admin, user, adminId: created.body.data.id };
-}
 
 async function create(ledger, admin, name) {
   const result = await send(ledger, createReq(admin, { name }));
@@ -242,7 +196,7 @@ describe('VIW-4 空きの一覧（GET /api/devices の state・until）', () => 
       const { admin, user } = await prepare(ledger, state, ['A', 'B', 'C']);
       insertReservation(state, { deviceId: 3, startAt: T10 - 60 * MIN, endAt: T10 + 60 * MIN, status: 'in_use' });
       expect((await send(ledger, deleteReq(admin, 2), { at: AT })).status).toBe(200);
-      const response = await ledger.handle(userListReq(user), fixedClock(AT), routes);
+      const response = await ledger.handle(userListReq(user), fixedClock(AT), fastRoutes);
       const text = await response.text();
       const items = JSON.parse(text).data.devices;
       expect(items.map((d) => d.id)).toEqual([1, 3]);

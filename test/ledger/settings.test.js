@@ -1,22 +1,8 @@
-// 数値の変更（api.md 8.41〜8.43。RSV-25, RSV-26, RSV-22, RSV-23, RSV-21, LOG-4, ADM-1）。
+// 数値の変更（api/settings.md。RSV-25, RSV-26, RSV-22, RSV-23, RSV-21, LOG-4, ADM-1）。
 // 時計は 10:00:30（nowMin = 10:00）、数値は初期値（件数 3、猶予 15分、長さ 1440分、確保を解かれた予約を表示する期間 7日）
-import { env } from 'cloudflare:test';
 import { describe, expect, test } from 'vitest';
-import { ORIGIN, insertReservation, rows, withLedger } from './helpers.js';
-import {
-  STUDENT,
-  TEACHER,
-  at,
-  body,
-  codeOf,
-  events,
-  req,
-  reservations,
-  reserveReq,
-  seed,
-  send,
-  setup,
-} from './reservation-helpers.js';
+import { allEvents, codeOf, createAdmin, insertReservation, loginAdmin, req, rows, send, setup, withLedger } from './helpers.js';
+import { STUDENT, TEACHER, at, body, events, reservations, reserveReq, seed } from './reservation-helpers.js';
 
 const NOW_AT = at(10) + 30_000;
 const INITIAL = { max_count: 3, grace_minutes: 15, max_length_minutes: 1440, released_days: 7 };
@@ -28,24 +14,14 @@ const postReq = (admin, payload, options = {}) => req('POST', '/api/admin/settin
 const beginReq = (user, id) => req('POST', `/api/reservations/${id}/begin`, { body: STUDENT, user });
 const sendAt = (ledger, request, time = NOW_AT) => send(ledger, request, { at: time });
 const settingRows = (state) => rows(state, 'SELECT * FROM settings ORDER BY id');
-const allEvents = (state) => rows(state, 'SELECT * FROM events ORDER BY id');
 const snapshot = (state) => ({ settings: settingRows(state), events: allEvents(state), reservations: reservations(state) });
 const statusOf = (state, id) => reservations(state).find((r) => r.id === id).status;
 
 // 2人目の管理者を作って認証し、Cookie の値を返す
 async function secondAdmin(ledger) {
   const password = 'Second-Horse-Battery-02';
-  const created = await send(
-    ledger,
-    new Request(`${ORIGIN}/api/maint/admins`, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${env.MAINT_KEY}` },
-      body: JSON.stringify({ login_id: 'sato', display_name: '佐藤', password }),
-    }),
-  );
-  expect(created.status).toBe(200);
-  const login = await send(ledger, req('POST', '/api/admin/login', { body: { login_id: 'sato', password } }));
-  return { id: created.body.data.id, cookie: /^__Host-dxp_admin=([^;]*);/.exec(login.setCookie)[1] };
+  const { id } = await createAdmin(ledger, 'sato', { displayName: '佐藤', password });
+  return { id, cookie: await loginAdmin(ledger, 'sato', { password }) };
 }
 
 describe('RSV-25 数値の現在の値と変更', () => {

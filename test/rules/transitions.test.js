@@ -113,7 +113,7 @@ describe('RSV-21 変化は起きる時刻の順に、同じ時刻なら予約の
   });
 });
 
-describe('RSV-13 猶予の終わり（graceEndAt。rules.md 5.1.1）', () => {
+describe('RSV-13 猶予の終わり（graceEndAt。rules.md#grace-end）', () => {
   test('RSV-13 開始 + 猶予が終了より前なら、開始 + 猶予', () => {
     expect(graceEndAt(reservation(1, 'reserved', T10, T10 + 60 * MIN), initial)).toBe(T10 + 15 * MIN);
   });

@@ -77,7 +77,7 @@ function insertStatusEvent(state, { at, reservationId, from, to, actorKind = 'us
   );
 }
 
-describe('SCHEMA 版の適用（schema.md 5）', () => {
+describe('SCHEMA 版の適用（schema.md#migrations）', () => {
   test('SCHEMA 空の台帳から最新の版まで：すべての表と索引ができ、初期値の4行と全部の版（1 と 2）がある', async () => {
     await withLedger(async (_, state) => {
       expect(names(state, 'table')).toEqual(TABLES);
@@ -216,7 +216,7 @@ describe('SCHEMA 版の適用（schema.md 5）', () => {
   });
 });
 
-describe('SCHEMA 表の決まり（schema.md 1）', () => {
+describe('SCHEMA 表の決まり（schema.md#conventions）', () => {
   test('SCHEMA 外部キー：存在しない機器・利用者の番号で予約を入れると断られる', async () => {
     await withLedger(async (_, state) => {
       expect(() => insertReservation(state, { deviceId: 99, userId: 99, startAt: T10, endAt: T10 + 60 * MIN, status: 'reserved' })).toThrow(

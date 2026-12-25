@@ -1,4 +1,4 @@
-// 予約の管理（rules.md 6.16。MNG-3, TIM-4, TIM-7）。時刻は nowMin = 10:00
+// 予約の管理（rules/admin-reservations.md#cancel-and-finish。MNG-3, TIM-4, TIM-7）。時刻は nowMin = 10:00
 import { describe, expect, test } from 'vitest';
 import { checkAdminCancel, checkAdminFinish, checkDeviceReservations } from '../../src/rules/admin-reservations.js';
 

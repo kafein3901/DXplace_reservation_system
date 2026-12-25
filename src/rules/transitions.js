@@ -1,4 +1,4 @@
-// 自動の変化（docs/design/detailed/rules.md 5、docs/design/basic/time-and-concurrency.md 3。RSV-13, RSV-16, RSV-19, RSV-21, RSV-22, RSV-26）
+// 自動の変化（docs/design/detailed/rules.md#auto-transitions、docs/design/basic/time-and-concurrency.md#auto-transitions。RSV-13, RSV-16, RSV-19, RSV-21, RSV-22, RSV-26）
 import { MINUTE_MS } from '../lib/time.js';
 import { settingAt } from './settings.js';
 
@@ -30,7 +30,7 @@ function nextTransition(reservation, settings) {
   }
 }
 
-// 予約済の予約の猶予の終わり（rules.md 5.1.1）。猶予の終わりと終了時刻のうち早いほう（RSV-13, RSV-16）。
+// 予約済の予約の猶予の終わり（rules.md#grace-end）。猶予の終わりと終了時刻のうち早いほう（RSV-13, RSV-16）。
 // 猶予は開始時刻の時点の値（RSV-26）。予約の状態は見ない。
 // 自動の変化・空きの一覧の until・自分の予約の deadline が、この1つの式を使う
 export function graceEndAt(reservation, settings) {

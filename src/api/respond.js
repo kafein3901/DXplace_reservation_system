@@ -1,4 +1,4 @@
-// 応答の形（docs/design/detailed/api.md 1、error-codes.md 1）
+// 応答の形（docs/design/detailed/api.md#response、error-codes.md#rules）
 
 // コードの頭から HTTP の番号を決める。コードごとには変えない
 const STATUS_BY_PREFIX = {
@@ -35,6 +35,11 @@ export function ok(data, extraHeaders) {
 // 断る。理由のコードは1つだけ返す（RSV-27）
 export function refuse(code, extraHeaders) {
   return jsonResponse(statusForCode(code), { ok: false, error: { code } }, extraHeaders);
+}
+
+// 判定の結果を応答にする。{ ok: true, data } か { ok: false, code }
+export function respond(result) {
+  return result.ok ? ok(result.data) : refuse(result.code);
 }
 
 // 想定していない例外。コードを付けない

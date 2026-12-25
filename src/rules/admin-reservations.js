@@ -1,7 +1,8 @@
-// 予約の管理のルール（docs/design/detailed/rules.md 6.16。MNG-3, TIM-4, TIM-7）
-// 時刻はミリ秒。nowMin は秒を切り捨てた現在時刻。データは自動の変化を反映した後のもの（rules.md 5.3）。
+// 予約の管理のルール（docs/design/detailed/rules/admin-reservations.md#cancel-and-finish。MNG-3, TIM-4, TIM-7）
+// 時刻はミリ秒。nowMin は秒を切り捨てた現在時刻。データは自動の変化を反映した後のもの（rules.md#preconditions）。
 // 管理者はどの利用者の予約も扱えるので、本人のものかは確かめない（MNG-3）
 import { checkDeviceActive } from './devices.js';
+import { byStart, isActive } from './reservations.js';
 
 // 機器ごとの予約の一覧。device：番号で引いた機器の行（削除した行も含む。なければ null）。
 // deviceActive：その機器の予約済・利用中の全件（利用者の role・student_id・name を付けたもの）。
@@ -9,10 +10,7 @@ import { checkDeviceActive } from './devices.js';
 export function checkDeviceReservations({ device, deviceActive }) {
   const active = checkDeviceActive(device);
   if (!active.ok) return active;
-  const reservations = deviceActive
-    .filter((reservation) => reservation.status === 'reserved' || reservation.status === 'in_use')
-    .sort((a, b) => a.start_at - b.start_at || a.id - b.id);
-  return { ok: true, reservations };
+  return { ok: true, reservations: deviceActive.filter(isActive).sort(byStart) };
 }
 
 // 管理者による取消。猶予の中の予約済は開始時刻を過ぎていても取り消せる。

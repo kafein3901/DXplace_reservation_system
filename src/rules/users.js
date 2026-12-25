@@ -1,5 +1,5 @@
-// 登録・ログイン・名前と期生の変更・自己紹介（docs/design/detailed/rules.md 6.5・6.19。USR-3, USR-7, USR-11）
-// いるかいないかで断るのも判定なので、api/ に書かずここに置く（architecture.md 4）
+// 登録・ログイン・名前と期生の変更・自己紹介（docs/design/detailed/rules/users.md#register-login-change・docs/design/detailed/rules/users.md#intro。USR-3, USR-7, USR-11）
+// いるかいないかで断るのも判定なので、api/ に書かずここに置く（architecture.md#code-layout）
 //
 // existing：(role, そろえた学籍番号) で引いた users の行（なければ null）
 
@@ -23,7 +23,7 @@ export function decideUserChange(existing, input) {
   return { ok: true, action: 'unchanged' };
 }
 
-// 自己紹介の保存・管理者による削除・自己紹介を持つ利用者の一覧（rules.md 6.19。USR-11）
+// 自己紹介の保存・管理者による削除・自己紹介を持つ利用者の一覧（rules/users.md#intro。USR-11）
 
 // 自己紹介の保存。intro：validateIntro を通った値（文字列か、削除なら null）。
 // 保存してある本文も同じ関数を通った値なので、そのまま比べる。持たないのに空を保存したときは unchanged

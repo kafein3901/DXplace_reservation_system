@@ -1,74 +1,27 @@
-// 登録・ログイン・名前と期生の変更（api.md 8.15・8.17）
-import { env } from 'cloudflare:test';
+// 登録・ログイン・名前と期生の変更（api/me.md#endpoints・api/me.md#test-points）
 import { describe, expect, test } from 'vitest';
-import { buildRoutes } from '../../src/api/routes.js';
-import { sha256 } from '../../src/lib/hash.js';
-import { MIN, ORIGIN, T10, fixedClock, insertReservation, rows, withLedger } from './helpers.js';
+import {
+  COOKIE_ATTRIBUTES,
+  MIN,
+  T10,
+  codeOf,
+  insertReservation,
+  req,
+  rows,
+  send,
+  setSharedInfo,
+  setup,
+  withLedger,
+} from './helpers.js';
 
-const PASSWORD = 'Correct-Horse-Battery-01';
-const COOKIE_ATTRIBUTES = 'Max-Age=34560000; Path=/; Secure; HttpOnly; SameSite=Strict';
-
-// 速い計算の関数に差し替える（PBKDF2 はこの機能の対象ではない）
-const routes = buildRoutes({ derivePassword: (password, salt) => sha256(`${password}:${[...salt].join(',')}`) });
-
-// cookie は利用者の Cookie の値、admin は管理者の Cookie の値
-function req(method, path, { body, cookie, admin, origin = ORIGIN } = {}) {
-  const headers = { 'CF-Connecting-IP': '192.0.2.1' };
-  if (origin !== null) headers.Origin = origin;
-  const cookies = [];
-  if (cookie !== undefined) cookies.push(`__Host-dxp_user=${cookie}`);
-  if (admin !== undefined) cookies.push(`__Host-dxp_admin=${admin}`);
-  if (cookies.length > 0) headers.Cookie = cookies.join('; ');
-  const init = { method, headers };
-  if (body !== undefined) init.body = typeof body === 'string' ? body : JSON.stringify(body);
-  return new Request(`${ORIGIN}${path}`, init);
-}
-
-const registerReq = (cookie, body, options = {}) => req('POST', '/api/me/register', { body, cookie, ...options });
-const loginReq = (cookie, body, options = {}) => req('POST', '/api/me/login', { body, cookie, ...options });
-const changeReq = (cookie, body, options = {}) => req('POST', '/api/me/change', { body, cookie, ...options });
+const registerReq = (user, body, options = {}) => req('POST', '/api/me/register', { body, user, ...options });
+const loginReq = (user, body, options = {}) => req('POST', '/api/me/login', { body, user, ...options });
+const changeReq = (user, body, options = {}) => req('POST', '/api/me/change', { body, user, ...options });
 const ALL_REQS = [
   ['登録', registerReq],
   ['ログイン', loginReq],
   ['変更', changeReq],
 ];
-
-async function send(ledger, request, { at = T10 } = {}) {
-  const response = await ledger.handle(request, fixedClock(at), routes);
-  return { status: response.status, body: await response.json(), setCookie: response.headers.get('Set-Cookie') };
-}
-
-const codeOf = (result) => result.body.error?.code;
-const userTokenOf = (result) => /^__Host-dxp_user=([^;]*);/.exec(result.setCookie)[1];
-
-async function setSharedInfo(ledger, admin) {
-  const result = await send(ledger, req('POST', '/api/admin/shared-info', { body: {}, admin }));
-  expect(result.status).toBe(200);
-  return result.body.data.value;
-}
-
-async function startUser(ledger, k) {
-  const started = await send(ledger, req('POST', '/api/session', { body: { k } }));
-  expect(started.status).toBe(200);
-  return userTokenOf(started);
-}
-
-// 管理者を作って認証し、共有された情報を設定し、利用を始める
-async function setup(ledger) {
-  const created = await send(
-    ledger,
-    new Request(`${ORIGIN}/api/maint/admins`, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${env.MAINT_KEY}` },
-      body: JSON.stringify({ login_id: 'tanaka', display_name: '田中 太郎', password: PASSWORD }),
-    }),
-  );
-  expect(created.status).toBe(200);
-  const login = await send(ledger, req('POST', '/api/admin/login', { body: { login_id: 'tanaka', password: PASSWORD } }));
-  const admin = /^__Host-dxp_admin=([^;]*);/.exec(login.setCookie)[1];
-  const k = await setSharedInfo(ledger, admin);
-  return { admin, user: await startUser(ledger, k) };
-}
 
 const STUDENT = { role: 'student', student_id: '12345678', name: '山田', cohort: 12 };
 const STUDENT_ID = { role: 'student', student_id: '12345678' };

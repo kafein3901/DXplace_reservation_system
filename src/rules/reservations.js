@@ -1,5 +1,5 @@
-// 予約の操作のルール（docs/design/detailed/rules.md 6.10〜6.15。RSV-2〜RSV-20, TIM-4, TIM-6, TIM-7）
-// 時刻はミリ秒。nowMin は秒を切り捨てた現在時刻。データは自動の変化を反映した後のもの（rules.md 5.3）
+// 予約の操作のルール（docs/design/detailed/rules/reservations.md#create・docs/design/detailed/rules/walk-ins.md#create・docs/design/detailed/rules/my-reservations.md#list-and-cancel・docs/design/detailed/rules/reservation-change.md#change・docs/design/detailed/rules/reservation-begin-finish.md。RSV-2〜RSV-20, TIM-4, TIM-6, TIM-7）
+// 時刻はミリ秒。nowMin は秒を切り捨てた現在時刻。データは自動の変化を反映した後のもの（rules.md#preconditions）
 import { MINUTE_MS } from '../lib/time.js';
 import { checkDeviceActive } from './devices.js';
 import { settingAt } from './settings.js';
@@ -7,8 +7,13 @@ import { settingAt } from './settings.js';
 const OK = { ok: true };
 
 // 確保済み（RSV-1）
-function isActive(reservation) {
+export function isActive(reservation) {
   return reservation.status === 'reserved' || reservation.status === 'in_use';
+}
+
+// 開始時刻の順（同じなら番号の順）に並べる比較
+export function byStart(a, b) {
+  return a.start_at - b.start_at || a.id - b.id;
 }
 
 // 段 4：開始時刻は現在時刻以降（TIM-6）
@@ -48,7 +53,7 @@ export function checkOverlap(deviceActive, start, end, excludeId) {
   return overlaps ? { ok: false, code: 'RULE_OVERLAP' } : OK;
 }
 
-// nowMin を含む確保済みの予約（RSV-20、TIM-2）。空いているかの判定（checkVacant）と空きの一覧（rules.md 6.20 の deviceState）が
+// nowMin を含む確保済みの予約（RSV-20、TIM-2）。空いているかの判定（checkVacant）と空きの一覧（rules/view.md#free-devices の deviceState）が
 // 同じ条件を使い、予約なしの利用の判定と表示が食い違わないようにする
 export function currentReservations(deviceActive, nowMin) {
   return deviceActive.filter(
@@ -57,7 +62,7 @@ export function currentReservations(deviceActive, nowMin) {
 }
 
 // 段 8：機器が空いている（RSV-20）。nowMin を含む確保済みの時間帯がない（TIM-2）。
-// 自分の予約でも断る。RULE_OVERLAP より先に確かめ、「今は使えない」ことを見分けられるようにする（rules.md 6.11）
+// 自分の予約でも断る。RULE_OVERLAP より先に確かめ、「今は使えない」ことを見分けられるようにする（rules/walk-ins.md#create）
 export function checkVacant(deviceActive, nowMin) {
   return currentReservations(deviceActive, nowMin).length > 0 ? { ok: false, code: 'RULE_DEVICE_BUSY' } : OK;
 }
@@ -71,7 +76,7 @@ function firstRefusal(steps) {
   return null;
 }
 
-// 確保（rules.md 6.10）。段 1 は api/ が先に確かめる。段 3 はない（新しく作るので状態がない）。
+// 確保（rules/reservations.md#create）。段 1 は api/ が先に確かめる。段 3 はない（新しく作るので状態がない）。
 // 開室時間は確かめない（TIM-8）
 export function checkReserve({ user, device, start, end, nowMin, settings, userActive, deviceActive }) {
   const steps = [
@@ -87,7 +92,7 @@ export function checkReserve({ user, device, start, end, nowMin, settings, userA
   return firstRefusal(steps) ?? OK;
 }
 
-// 予約なしの利用（rules.md 6.11。RSV-17）。開始時刻は nowMin で、入力から受け取らない（TIM-4, RSV-24）。
+// 予約なしの利用（rules/walk-ins.md#create。RSV-17）。開始時刻は nowMin で、入力から受け取らない（TIM-4, RSV-24）。
 // 段 1 は api/ が先に確かめる。段 3 はない。段 5 は段 4 を通れば必ず成り立つので置かない。
 // 段 7 はない（件数に数えない。RSV-17）
 export function checkWalkIn({ user, device, end, nowMin, settings, deviceActive }) {
@@ -105,23 +110,21 @@ export function checkWalkIn({ user, device, end, nowMin, settings, deviceActive 
 // 確保を解かれた状態（RSV-1。VIW-6）
 const RELEASED = new Set(['cancelled', 'no_show', 'admin_cancelled', 'finished', 'admin_finished']);
 
-// 自分の予約の一覧（rules.md 6.12。RSV-7, VIW-6）。段 1 は api/ が先に確かめる。
+// 自分の予約の一覧（rules/my-reservations.md#list-and-cancel。RSV-7, VIW-6）。段 1 は api/ が先に確かめる。
 // 予約なしの利用で始めたものも出す。状態は rules でも確かめ、確保中は開始時刻の順（同じなら番号の順）に並べる。
 // released は store が released_at >= since で引いたもの。解かれた状態で released_at が since 以上（境界を含む）のものを、
 // released_at の新しい順（同じなら番号の大きい順）に並べる。released_at が null のもの（版 2 の前に解かれ、
-// 記録から埋められなかったもの。schema.md 5.1.1）は出さない。要素は選ばずにそのまま返す
+// 記録から埋められなかったもの。schema.md#version-2）は出さない。要素は選ばずにそのまま返す
 export function checkMyReservations({ user, userActive, released, since }) {
   if (user === null) return { ok: false, code: 'NOT_FOUND_USER' };
-  const reservations = userActive
-    .filter(isActive)
-    .sort((a, b) => a.start_at - b.start_at || a.id - b.id);
+  const reservations = userActive.filter(isActive).sort(byStart);
   const releasedList = released
     .filter((reservation) => RELEASED.has(reservation.status) && reservation.released_at !== null && reservation.released_at >= since)
     .sort((a, b) => b.released_at - a.released_at || b.id - a.id);
   return { ok: true, reservations, released: releasedList };
 }
 
-// 取消（rules.md 6.12。RSV-8）。段 1 は api/ が先に確かめる。段 4〜8 はない。
+// 取消（rules/my-reservations.md#list-and-cancel。RSV-8）。段 1 は api/ が先に確かめる。段 4〜8 はない。
 // 本人の予約でなければ、ないときと同じ NOT_FOUND_RESERVATION（状態を漏らさない）。
 // 猶予の中の予約済は開始時刻を過ぎていても取り消せる。2回目の取消・利用中は STATE_NOT_RESERVED
 export function checkCancel({ user, reservation }) {
@@ -131,7 +134,7 @@ export function checkCancel({ user, reservation }) {
   return OK;
 }
 
-// 段 2：利用者がいて、予約が本人のもの（rules.md 6.12・6.13）。
+// 段 2：利用者がいて、予約が本人のもの（rules/my-reservations.md#list-and-cancel・rules/reservation-change.md#change）。
 // 本人の予約でなければ、ないときと同じ NOT_FOUND_RESERVATION（予約があるか・状態を漏らさない）
 function checkOwnReservation(user, reservation) {
   if (user === null) return { ok: false, code: 'NOT_FOUND_USER' };
@@ -150,7 +153,7 @@ export function checkChangeLength(oldStart, oldEnd, newStart, newEnd, limitMinut
   return length <= limitMinutes * MINUTE_MS || length <= oldEnd - oldStart ? OK : { ok: false, code: 'RULE_LENGTH' };
 }
 
-// 時間帯の変更（rules.md 6.13。RSV-9〜RSV-12）。段 1 は api/ が先に確かめる。
+// 時間帯の変更（rules/reservation-change.md#change。RSV-9〜RSV-12）。段 1 は api/ が先に確かめる。
 // start・end は変更後の値で、変えない側は今と同じ値。今と同じ値の側を「変えない時刻」とする。
 // 利用中の開始は必ず nowMin 以下なので、段 4 の RSV-11 の条件だけで RSV-10（終了時刻だけ）が守られる。
 // 段 7 はない（件数を理由に断らない。RSV-12）。両方とも変えないときも段 3〜8 を確かめる（必ず通る）
@@ -171,18 +174,18 @@ export function checkChange({ user, reservation, start, end, nowMin, settings, d
   return { ok: true, action: start === r.start_at && end === r.end_at ? 'unchanged' : 'change' };
 }
 
-// 段 6：前倒しの長さが上限以下（RSV-6, RSV-15）。条件は checkLength と同じで、コードだけを分ける（rules.md 6.14）
+// 段 6：前倒しの長さが上限以下（RSV-6, RSV-15）。条件は checkLength と同じで、コードだけを分ける（rules/reservation-begin-finish.md#begin）
 export function checkBeginLength(nowMin, end, limitMinutes) {
   return checkLength(nowMin, end, limitMinutes).ok ? OK : { ok: false, code: 'RULE_BEGIN_LENGTH' };
 }
 
 // 段 8：[nowMin, 開始) に、その予約を除く確保済みの予約がない（RSV-15, RSV-3, TIM-2）。
-// 条件は checkOverlap と同じで、コードだけを分ける（rules.md 6.14）
+// 条件は checkOverlap と同じで、コードだけを分ける（rules/reservation-begin-finish.md#begin）
 export function checkBeginOverlap(deviceActive, nowMin, start, excludeId) {
   return checkOverlap(deviceActive, nowMin, start, excludeId).ok ? OK : { ok: false, code: 'RULE_BEGIN_OVERLAP' };
 }
 
-// 利用開始（rules.md 6.14。RSV-13〜RSV-16, RSV-6）。段 1 は api/ が先に確かめる。
+// 利用開始（rules/reservation-begin-finish.md#begin。RSV-13〜RSV-16, RSV-6）。段 1 は api/ が先に確かめる。
 // 段 4・5 はない（反映した後の予約済は必ず猶予のうち。RSV-13, RSV-16）。段 7 はない（件数は変わらない）。
 // 前倒し（nowMin < 開始）のときだけ段 6・8 を確かめ、開始時刻を nowMin にする（RSV-15, TIM-4）。
 // 前倒しでなければ時刻を変えない（上限を下げた後も、確保済みの予約は利用開始できる。RSV-25）
@@ -198,7 +201,7 @@ export function checkBegin({ user, reservation, nowMin, settings, deviceActive }
   return firstRefusal(steps) ?? { ok: true, start: early() ? nowMin : r.start_at };
 }
 
-// 利用終了（rules.md 6.15。RSV-18, RSV-19, TIM-7）。段 1 は api/ が先に確かめる。段 4〜8 はない。
+// 利用終了（rules/reservation-begin-finish.md#finish。RSV-18, RSV-19, TIM-7）。段 1 は api/ が先に確かめる。段 4〜8 はない。
 // 予約なしの利用で始めたものも同じ（RSV-17）。開始と同じ分に終えると長さ0になり、それを認める（TIM-7）
 export function checkFinish({ user, reservation, nowMin }) {
   const own = checkOwnReservation(user, reservation);

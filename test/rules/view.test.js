@@ -1,4 +1,4 @@
-// 予約状況・空きの一覧・自分の予約の残りの期限と確保を解かれた予約の期間（rules.md 6.9・6.20・6.21）
+// 予約状況・空きの一覧・自分の予約の残りの期限と確保を解かれた予約の期間（rules/view.md#day・rules/view.md#free-devices・rules/view.md#remaining-and-released）
 import { describe, expect, test } from 'vitest';
 import { daySlots, deadlineAt, deviceState, releasedRange } from '../../src/rules/view.js';
 

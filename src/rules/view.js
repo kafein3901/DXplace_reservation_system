@@ -1,7 +1,7 @@
 // 予約状況・空きの一覧・自分の予約の残りの期限と確保を解かれた予約の期間
-// （docs/design/detailed/rules.md 6.9・6.20・6.21。VIW-1, VIW-4, VIW-6, VIW-7, RSV-20）
+// （docs/design/detailed/rules/view.md#day・docs/design/detailed/rules/view.md#free-devices・docs/design/detailed/rules/view.md#remaining-and-released。VIW-1, VIW-4, VIW-6, VIW-7, RSV-20）
 import { DAY_MS } from '../lib/time.js';
-import { currentReservations } from './reservations.js';
+import { byStart, currentReservations, isActive } from './reservations.js';
 import { settingAt } from './settings.js';
 import { graceEndAt } from './transitions.js';
 
@@ -16,16 +16,16 @@ function touchesDay(reservation, dayStart, dayEnd) {
   return start < dayEnd && end > dayStart;
 }
 
-// reservations：store が引いた、その機器の予約（状態で絞らない）。自動の変化を反映した後のもの（rules.md 5.3）。
+// reservations：store が引いた、その機器の予約（状態で絞らない）。自動の変化を反映した後のもの（rules.md#preconditions）。
 // 残す予約を、開始時刻の順（同じなら番号の順）に並べて返す。要素はそのまま返し、項目は選ばない
 export function daySlots(reservations, dayStart, dayEnd) {
   return reservations
     .filter((reservation) => SHOWN.has(reservation.status) && touchesDay(reservation, dayStart, dayEnd))
-    .sort((a, b) => a.start_at - b.start_at || a.id - b.id);
+    .sort(byStart);
 }
 
-// 空きの一覧の1つの機器（rules.md 6.20。VIW-4, RSV-20）。判定はなく、{ ok } の形にしない。
-// deviceActive：その機器の確保中の予約の全件。自動の変化を反映した後のもの（rules.md 5.3）。
+// 空きの一覧の1つの機器（rules/view.md#free-devices。VIW-4, RSV-20）。判定はなく、{ ok } の形にしない。
+// deviceActive：その機器の確保中の予約の全件。自動の変化を反映した後のもの（rules.md#preconditions）。
 // 今の予約（nowMin を含む確保中の予約）がなければ free で、until は次の確保の開始時刻（なければ null）。
 // 利用中なら in_use で until は終了時刻、予約済なら reserved で until は猶予の終わり（graceEndAt）
 export function deviceState(deviceActive, nowMin, settings) {
@@ -37,17 +37,11 @@ export function deviceState(deviceActive, nowMin, settings) {
     if (reservation.status === 'in_use') return { state: 'in_use', until: reservation.end_at };
     return { state: 'reserved', until: graceEndAt(reservation, settings) };
   }
-  let until = null;
-  for (const reservation of deviceActive) {
-    const active = reservation.status === 'reserved' || reservation.status === 'in_use';
-    if (active && reservation.start_at > nowMin && (until === null || reservation.start_at < until)) {
-      until = reservation.start_at;
-    }
-  }
-  return { state: 'free', until };
+  const next = deviceActive.filter((reservation) => isActive(reservation) && reservation.start_at > nowMin).sort(byStart);
+  return { state: 'free', until: next.length === 0 ? null : next[0].start_at };
 }
 
-// 自分の予約の残りを数える期限（rules.md 6.21。VIW-7）。予約済は猶予の終わり（開始前の予約済にも返す）、
+// 自分の予約の残りを数える期限（rules/view.md#remaining-and-released。VIW-7）。予約済は猶予の終わり（開始前の予約済にも返す）、
 // 利用中は終了時刻。どちらも自動の変化の起きる時刻と同じ値になる
 export function deadlineAt(reservation, settings) {
   if (reservation.status === 'reserved') return graceEndAt(reservation, settings);
@@ -55,7 +49,7 @@ export function deadlineAt(reservation, settings) {
   throw new Error(`確保中でない予約の期限を求めた：${reservation.status}`);
 }
 
-// 確保を解かれた自分の予約を出す期間（rules.md 6.21。VIW-6）。日数は表示する時点（nowMin）の値（RSV-25 の表の下の注）。
+// 確保を解かれた自分の予約を出す期間（rules/view.md#remaining-and-released。VIW-6）。日数は表示する時点（nowMin）の値（RSV-25 の表の下の注）。
 // since は nowMin から日数 × 24時間さかのぼった時刻で、境界を含む。日の区切り（0:00）にはそろえない
 export function releasedRange(settings, nowMin) {
   const days = settingAt(settings, 'released_days', nowMin);

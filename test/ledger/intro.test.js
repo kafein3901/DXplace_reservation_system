@@ -1,9 +1,8 @@
-// 自己紹介の保存・予約状況の自己紹介・利用者の自己紹介の管理（api.md 8.15.5・8.17・8.24・8.26・8.49〜8.51）
+// 自己紹介の保存・予約状況の自己紹介・利用者の自己紹介の管理（api/me.md#intro・api/me.md#test-points・api/reservations.md#day・api/reservations.md#test-points・api/users.md）
 import { describe, expect, test } from 'vitest';
-import { MIN, T10, insertReservation, rows, withLedger } from './helpers.js';
-import { STUDENT, TEACHER, at, codeOf, dayReq, req, seed, send, setup } from './reservation-helpers.js';
+import { COOKIE_ATTRIBUTES, MIN, T10, codeOf, insertReservation, req, rows, send, setup, withLedger } from './helpers.js';
+import { STUDENT, TEACHER, at, dayReq, seed } from './reservation-helpers.js';
 
-const COOKIE_ATTRIBUTES = 'Max-Age=34560000; Path=/; Secure; HttpOnly; SameSite=Strict';
 const INTRO_KINDS = "('user_intro_registered', 'user_intro_changed', 'user_intro_deleted')";
 
 const introReq = (user, body, options = {}) => req('POST', '/api/me/intro', { body, user, ...options });

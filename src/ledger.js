@@ -1,4 +1,4 @@
-// Durable Object「台帳」（docs/design/detailed/api.md 3.2・3.3・4、docs/design/basic/architecture.md 3）
+// Durable Object「台帳」（docs/design/detailed/api.md#ledger・docs/design/detailed/api.md#route-table・docs/design/detailed/api.md#common-checks、docs/design/basic/architecture.md#request-flow）
 import { DurableObject } from 'cloudflare:workers';
 import { checkAuth, prepareAuth } from './api/auth.js';
 import { ROUTES, findRoute } from './api/routes.js';
@@ -11,7 +11,7 @@ import { applyMigrations } from './store/migrations.js';
 export class Ledger extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
-    // 版の適用が終わるまでリクエストを受けない（schema.md 5.2）。
+    // 版の適用が終わるまでリクエストを受けない（schema.md#applying）。
     // 失敗したら例外のまま投げ、台帳を作り直させる
     ctx.blockConcurrencyWhile(async () => {
       applyMigrations(ctx.storage, Date.now());
@@ -23,7 +23,7 @@ export class Ledger extends DurableObject {
   }
 
   // すべての API に共通の流れ。clock は現在時刻（ミリ秒）を返す関数で、1つの要求で1回だけ呼ぶ
-  // （time-and-concurrency.md 2）。routes はテストが自分の経路の表を渡すためにある（api.md 3.2）
+  // （time-and-concurrency.md#current-time）。routes はテストが自分の経路の表を渡すためにある（api.md#ledger）
   async handle(request, clock, routes = ROUTES) {
     try {
       // 共1：経路があるか
@@ -31,7 +31,7 @@ export class Ledger extends DurableObject {
       if (found === null) return refuse('NOT_FOUND_API');
 
       if (found.route.wrap) {
-        // 包んだ処理が例外を投げると台帳が作り直されるので、中で受け止める（time-and-concurrency.md 4）
+        // 包んだ処理が例外を投げると台帳が作り直されるので、中で受け止める（time-and-concurrency.md#exclusion）
         return await this.ctx.blockConcurrencyWhile(async () => {
           try {
             return await this.#run(request, clock, found);
@@ -51,12 +51,12 @@ export class Ledger extends DurableObject {
   async #run(request, clock, { route, params }) {
     const isGet = request.method === 'GET';
 
-    // await が要る準備。本文が壊れていても、ここでは断らない（api.md 3.3 の 2）
+    // await が要る準備。本文が壊れていても、ここでは断らない（api.md#route-table の 2）
     const body = isGet ? null : await readJsonBody(request);
     const prepared = await prepareAuth(route.auth, request, this.env);
     const routePrepared = route.prepare ? await route.prepare({ request, body }) : null;
 
-    // 現在時刻は準備の後に1回だけ取る（api.md 3.3 の 3）
+    // 現在時刻は準備の後に1回だけ取る（api.md#route-table の 3）
     const now = clock();
     const nowMin = floorMinute(now);
 
@@ -69,13 +69,13 @@ export class Ledger extends DurableObject {
     const auth = checkAuth(route.auth, { storage: this.ctx.storage, request, prepared, now });
     if (!auth.ok) return refuse(auth.code);
 
-    // 管理者・利用者の API は、共3 を通った後の応答で期限を延ばす（api.md 3.3・8.5・8.12）
+    // 管理者・利用者の API は、共3 を通った後の応答で期限を延ばす（api.md#route-table・api/admin-auth.md#proof・api/session.md#proof）
     const extend = (response) => withExtendedCookie(response, route.auth, prepared.token);
 
-    // 共4：本文を読めたか。認証が通ってから返す。本文を自分で確かめる API は処理が確かめる（api.md 4 の例外）
+    // 共4：本文を読めたか。認証が通ってから返す。本文を自分で確かめる API は処理が確かめる（api.md#common-checks の例外）
     if (body !== null && !body.ok && !route.ownBodyCheck) return extend(refuse('INPUT_BODY'));
 
-    // API ごとの処理。自動の変化の反映と書き込みは、処理の中で transactionSync に包む（api.md 3.5）
+    // API ごとの処理。自動の変化の反映と書き込みは、処理の中で transactionSync に包む（api.md#auto-transition-writes）
     const response = await route.handler({
       storage: this.ctx.storage,
       env: this.env,
@@ -101,12 +101,12 @@ function withExtendedCookie(response, kind, token) {
   return response;
 }
 
-// 要求の URL のオリジンと Origin ヘッダが完全に一致するか。ヘッダがなければ一致しない（api.md 4）
+// 要求の URL のオリジンと Origin ヘッダが完全に一致するか。ヘッダがなければ一致しない（api.md#common-checks）
 function isSameOrigin(request) {
   return request.headers.get('Origin') === new URL(request.url).origin;
 }
 
-// 例外の中身だけを出す。要求と応答の本文・Cookie・ヘッダの値は出さない（LOG-4, SEC-4。api.md 1）
+// 例外の中身だけを出す。要求と応答の本文・Cookie・ヘッダの値は出さない（LOG-4, SEC-4。api.md#response）
 function logUnexpected(error) {
   console.error('想定していない例外', error instanceof Error ? error.stack : String(error));
 }

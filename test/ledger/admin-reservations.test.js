@@ -1,27 +1,24 @@
-// 予約の管理（api.md 8.37〜8.40。MNG-3, RSV-21〜RSV-23, TIM-4, TIM-7, LOG-3, LOG-4）。
+// 予約の管理（api/admin-reservations.md。MNG-3, RSV-21〜RSV-23, TIM-4, TIM-7, LOG-3, LOG-4）。
 // 時計は 10:00:30（nowMin = 10:00）、猶予は初期値（15分）
 import { describe, expect, test } from 'vitest';
 import { SQL_ADMIN_DEVICE_RESERVATIONS } from '../../src/store/reservations.js';
-import { T10, insertReservation, rows, withLedger } from './helpers.js';
+import { T10, codeOf, insertReservation, req, rows, send, setup, withLedger } from './helpers.js';
 import {
   DAY,
+  PAST_STATES,
   STUDENT,
   TEACHER,
   at,
   body,
-  codeOf,
   dayReq,
   events,
-  req,
   reservations,
   reserveReq,
   seed,
-  send,
-  setup,
+  snapshot,
 } from './reservation-helpers.js';
 
 const NOW_AT = T10 + 30_000;
-const PAST_STATES = ['cancelled', 'no_show', 'finished', 'admin_cancelled', 'admin_finished'];
 
 const listReq = (admin, deviceId, options = {}) => req('GET', `/api/admin/devices/${deviceId}/reservations`, { admin, ...options });
 const cancelReq = (admin, id, options = {}) =>
@@ -29,8 +26,6 @@ const cancelReq = (admin, id, options = {}) =>
 const finishReq = (admin, id, options = {}) =>
   req('POST', `/api/admin/reservations/${id}/finish`, { body: {}, admin, ...options });
 const sendAt = (ledger, request, time = NOW_AT) => send(ledger, request, { at: time });
-const allEvents = (state) => rows(state, 'SELECT * FROM events ORDER BY id');
-const snapshot = (state) => ({ reservations: reservations(state), events: allEvents(state) });
 
 describe('MNG-3 機器ごとの予約の一覧', () => {
   test('MNG-3 機器 A の予約済・利用中だけを開始時刻の順に返し、ほかの機器と過去の予約は出ない', async () => {

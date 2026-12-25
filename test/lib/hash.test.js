@@ -1,4 +1,4 @@
-// ハッシュとバイト列の比べ方（rules.md 6.3、auth.md 4）
+// ハッシュとバイト列の比べ方（rules/auth.md#auth-and-limits、auth.md#secret-storage）
 import { describe, expect, test } from 'vitest';
 import { PBKDF2_ITERATIONS, equalBytes, newSalt, newToken, pbkdf2, sha256 } from '../../src/lib/hash.js';
 import { isTokenFormat } from '../../src/lib/cookie.js';
