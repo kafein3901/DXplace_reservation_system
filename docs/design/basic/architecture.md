@@ -73,7 +73,10 @@ public/                 画面（ビルドしない。そのまま配る）
   index.html            利用者の画面
   admin.html            管理者の画面
   css/
-  js/
+  js/                   2つの画面の入口と、両方で使う関数
+    user/               利用者の画面の動き（画面ごとに1ファイル。detailed/screens.md 1.3）
+    admin/              管理者の画面の動き（同上）
+    vendor/             配布物をそのまま置くライブラリ
 src/
   index.js              Worker の入口。/api を台帳に渡すだけ
   ledger.js             Durable Object。リクエストを受け、上の 1〜7 を順に呼ぶ
