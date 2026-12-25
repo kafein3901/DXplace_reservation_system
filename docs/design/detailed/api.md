@@ -58,7 +58,7 @@ API は1つの表に並べる。1行が1つの API。
 | --- | --- |
 | メソッド・パス | `POST /api/reservations/{id}/cancel` など |
 | 認証の種類 | 誰でも／利用者／管理者／保守（auth.md 1） |
-| 包むか | 処理全体を `blockConcurrencyWhile` で包むか（PBKDF2 を使う操作だけ。time-and-concurrency.md 4） |
+| 包むか | 処理全体を `blockConcurrencyWhile` で包むか（PBKDF2 を使う操作だけ。time-and-concurrency.md 4）。省略は偽 |
 | 処理 | `src/api/` の関数 |
 | 本文を自分で確かめるか | 4 の例外（利用の開始・管理者の認証）だけ真。真なら `handle` は共4 を確かめず、読んだ結果（壊れていたかの印を含む）をそのまま処理に渡し、処理が上限 → 本文 → 認証の値の順に確かめる |
 | API ごとの準備 | 省略できる。`await` が要る、その API だけの準備（管理者の認証の新しい証明とダミーのソルト。8.4 の 1）。下の 2 で、要求と読んだ本文（壊れていたかの印を含む）を渡して呼び、結果を処理に渡す（利用の開始の `k` のハッシュは本文から求めるため。8.11 の 1。2026-11-20 に利用の開始の実装で足した） |
@@ -74,6 +74,17 @@ API は1つの表に並べる。1行が1つの API。
 4. 同期の区間に入り、下の 4 の共通の順で確かめる。
 5. API ごとの関数を呼ぶ（手順 4〜6 は `transactionSync` の中。time-and-concurrency.md 4）。
 
+API ごとの関数が共通に使う部品は、`src/api/` の次のファイルに置く。
+
+| ファイル | 役割 |
+|---|---|
+| `auto.js` | `withAutoTransitions` が `transactionSync` を始め、自動の変化を反映してから、渡された処理を動かす（3.5） |
+| `user-input.js` | `handleUserInput` が、識別の組を受け取る利用者の API の流れ（共4 → 段 1 → 反映 → 利用者を引く → 判定と書き込み）を組む（8.15.1・8.16） |
+| `attempts.js` | 認証の試行の上限を確かめ、失敗を数える（6.1・8.4・8.11） |
+| `event.js` | 出来事の記録の、だれが・どの予約に、の列を組み立てる（schema.md 2.9） |
+| `respond.js` | 応答を作る（1）。判定の結果 `{ ok: true, data }` か `{ ok: false, code }` も応答に直す |
+| `admin-accounts.js` | 保守用の API と管理者の API に共通の、管理者の作成と設定し直し（8.1・8.2） |
+
 ### 3.4 実装で確かめること
 
 - `stub.fetch(request)` で、`CF-Connecting-IP` と `Origin` のヘッダが台帳にそのまま届くこと（台帳の層のテストでは、テストがヘッダを付けて呼ぶ）。
@@ -83,7 +94,7 @@ API は1つの表に並べる。1行が1つの API。
 
 ### 3.5 自動の変化の書き込み（RSV-13, RSV-16, RSV-19, RSV-21, LOG-3）
 
-各 API の「自動の変化を反映する（rules.md 5）」は、`transactionSync` の中で次を行う。
+各 API の「自動の変化を反映する（rules.md 5）」は、`withAutoTransitions`（`src/api/auto.js`）が `transactionSync` の中で次を行う。
 
 1. store が、予約済・利用中のうち開始時刻が `nowMin` 以下の予約を引く（`reservations_status_start`。rules.md 5.2、schema.md 3）。数値の履歴の全件も引く。
 2. `dueTransitions(予約, 履歴, nowMin)`（rules.md 5.1）を呼ぶ。

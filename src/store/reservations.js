@@ -1,9 +1,12 @@
 // 予約の表（docs/design/detailed/schema.md 2.3・3）
+import { findOne } from './query.js';
+
+const COLUMNS = 'id, device_id, user_id, start_at, end_at, status, cause, walk_in, created_at';
 
 // 自動の変化の反映で引く予約：予約済・利用中のうち、開始時刻が nowMin 以下のもの（rules.md 5.2）。
 // reservations_status_start が使われる形で書く。テストで EXPLAIN QUERY PLAN を見るため書き出す
 export const SQL_TRANSITION_CANDIDATES = `
-  SELECT id, device_id, user_id, start_at, end_at, status, cause, walk_in, created_at
+  SELECT ${COLUMNS}
   FROM reservations
   WHERE status IN ('reserved', 'in_use') AND start_at <= ?`;
 
@@ -20,13 +23,7 @@ export function updateReservationStatus(sql, id, status, releasedAt) {
 // その機器の予約済・利用中の予約の全件（reservations_device_status が使われる形）。機器の削除（MNG-2）と確保の重なり（RSV-3）で使う
 export function findActiveReservationsByDevice(sql, deviceId) {
   return sql
-    .exec(
-      `SELECT id, device_id, user_id, start_at, end_at, status, cause, walk_in, created_at
-       FROM reservations
-       WHERE device_id = ? AND status IN ('reserved', 'in_use')
-       ORDER BY id`,
-      deviceId,
-    )
+    .exec(`SELECT ${COLUMNS} FROM reservations WHERE device_id = ? AND status IN ('reserved', 'in_use') ORDER BY id`, deviceId)
     .toArray();
 }
 
@@ -56,13 +53,7 @@ export function findDayReservations(sql, deviceId, dayStart, dayEnd) {
 // その利用者の予約済・利用中の予約の全件（全機器。reservations_user_status が使われる形）。確保の件数で使う（RSV-4）
 export function findActiveReservationsByUser(sql, userId) {
   return sql
-    .exec(
-      `SELECT id, device_id, user_id, start_at, end_at, status, cause, walk_in, created_at
-       FROM reservations
-       WHERE user_id = ? AND status IN ('reserved', 'in_use')
-       ORDER BY id`,
-      userId,
-    )
+    .exec(`SELECT ${COLUMNS} FROM reservations WHERE user_id = ? AND status IN ('reserved', 'in_use') ORDER BY id`, userId)
     .toArray();
 }
 
@@ -72,7 +63,7 @@ export function insertReservation(sql, { deviceId, userId, startAt, endAt, statu
     .exec(
       `INSERT INTO reservations (device_id, user_id, start_at, end_at, status, cause, walk_in, created_at)
        VALUES (?, ?, ?, ?, ?, NULL, ?, ?)
-       RETURNING id, device_id, user_id, start_at, end_at, status, cause, walk_in, created_at`,
+       RETURNING ${COLUMNS}`,
       deviceId,
       userId,
       startAt,
@@ -112,25 +103,12 @@ export function findMyReleased(sql, userId, since) {
 // 空きの一覧で引く予約（api.md 8.22。VIW-4）：全機器の予約済・利用中の全件。機器ごとに分けるのは api/。
 // reservations_status_start が使われる形で書く
 export function findAllActiveReservations(sql) {
-  return sql
-    .exec(
-      `SELECT id, device_id, user_id, start_at, end_at, status, cause, walk_in, created_at
-       FROM reservations
-       WHERE status IN ('reserved', 'in_use')`,
-    )
-    .toArray();
+  return sql.exec(`SELECT ${COLUMNS} FROM reservations WHERE status IN ('reserved', 'in_use')`).toArray();
 }
 
 // 番号で引く（状態を問わない）。なければ null。本人の予約かは rules が確かめる（api.md 8.30）
 export function findReservation(sql, id) {
-  const found = sql
-    .exec(
-      `SELECT id, device_id, user_id, start_at, end_at, status, cause, walk_in, created_at
-       FROM reservations WHERE id = ?`,
-      id,
-    )
-    .toArray();
-  return found.length === 0 ? null : found[0];
+  return findOne(sql, `SELECT ${COLUMNS} FROM reservations WHERE id = ?`, id);
 }
 
 // 時間帯の変更。開始・終了の時刻だけを変え、状態・原因・予約なしの利用か・機器は変えない（api.md 8.32）

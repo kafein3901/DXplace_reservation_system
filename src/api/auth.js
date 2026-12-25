@@ -1,13 +1,11 @@
 // 共3：認証（docs/design/detailed/api.md 4・6.1、docs/design/basic/auth.md 1）
-// 準備（await が要る）と、同期の区間での確かめ方を分ける。認証の種類ごとの確かめ方は、それぞれの機能の実装で足す
-import { clientKey } from '../lib/client.js';
+// 準備（await が要る）と、同期の区間での確かめ方を分ける
+import { attemptOf, checkAttempts, countFailure } from './attempts.js';
 import { ADMIN_COOKIE, USER_COOKIE, isTokenFormat, readCookie } from '../lib/cookie.js';
 import { equalBytes, sha256 } from '../lib/hash.js';
-import { windowStart } from '../lib/time.js';
-import { ATTEMPT_LIMITS, checkAdminSession, checkAttemptLimit, checkUserSession } from '../rules/auth.js';
+import { checkAdminSession, checkUserSession } from '../rules/auth.js';
 import { findAdminSessionByHash } from '../store/admin-sessions.js';
 import { findAdminById } from '../store/admins.js';
-import { findAuthFailure, recordAuthFailure } from '../store/auth-failures.js';
 import { findCurrentSharedInfo } from '../store/shared-infos.js';
 import { findUserSessionByHash } from '../store/user-sessions.js';
 
@@ -50,7 +48,7 @@ export function checkAuth(kind, { storage, request, prepared, now }) {
     case 'maint':
       return checkMaint(storage, request, prepared, now);
     default:
-      throw new Error(`認証の種類がまだ実装されていない：${kind}`);
+      throw new Error(`知らない認証の種類：${kind}`);
   }
 }
 
@@ -59,17 +57,14 @@ function checkMaint(storage, request, prepared, now) {
   // 1. 未設定は試行にならないので数えない
   if (!prepared.enabled) return { ok: false, code: 'AUTH_MAINT_DISABLED' };
 
-  // 2. 試行の上限。上限の後は書かない（logging.md 4）
-  const sql = storage.sql;
-  const entry = 'maint';
-  const client = clientKey(request.headers.get('CF-Connecting-IP'));
-  const window = windowStart(now);
-  const limit = checkAttemptLimit(findAuthFailure(sql, entry, client, window), ATTEMPT_LIMITS.maint);
+  // 2. 試行の上限
+  const attempt = attemptOf('maint', request, now);
+  const limit = checkAttempts(storage.sql, attempt);
   if (!limit.ok) return limit;
 
   // 3. 両方の SHA-256 を比べる（長さがそろい、鍵の長さもわからない）
   if (prepared.sentHash === null || !equalBytes(prepared.sentHash, prepared.keyHash)) {
-    storage.transactionSync(() => recordAuthFailure(sql, { entry, client, windowStart: window, at: now }));
+    countFailure(storage, attempt, now);
     return { ok: false, code: 'AUTH_MAINT_KEY_INVALID' };
   }
   return { ok: true };

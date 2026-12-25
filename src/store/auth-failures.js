@@ -1,21 +1,19 @@
 // 認証の失敗の表（docs/design/detailed/schema.md 2.10。SEC-3、LOG-4）
 // 消すのはこの表の、10,000行を超えた古い行だけ（LOG-5）
+import { findOne } from './query.js';
 
 export const MAX_AUTH_FAILURE_ROWS = 10_000;
 
 // 入口・相手・10分の区切りで引く。なければ null
 export function findAuthFailure(sql, entry, client, windowStart) {
-  return (
-    sql
-      .exec(
-        `SELECT id, entry, client, window_start, failures, unknown_id_failures, wrong_password_failures,
-                last_login_id, first_at, last_at
-         FROM auth_failures WHERE entry = ? AND client = ? AND window_start = ?`,
-        entry,
-        client,
-        windowStart,
-      )
-      .toArray()[0] ?? null
+  return findOne(
+    sql,
+    `SELECT id, entry, client, window_start, failures, unknown_id_failures, wrong_password_failures,
+            last_login_id, first_at, last_at
+     FROM auth_failures WHERE entry = ? AND client = ? AND window_start = ?`,
+    entry,
+    client,
+    windowStart,
   );
 }
 

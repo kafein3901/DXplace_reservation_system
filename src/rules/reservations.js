@@ -7,8 +7,13 @@ import { settingAt } from './settings.js';
 const OK = { ok: true };
 
 // 確保済み（RSV-1）
-function isActive(reservation) {
+export function isActive(reservation) {
   return reservation.status === 'reserved' || reservation.status === 'in_use';
+}
+
+// 開始時刻の順（同じなら番号の順）に並べる比較
+export function byStart(a, b) {
+  return a.start_at - b.start_at || a.id - b.id;
 }
 
 // 段 4：開始時刻は現在時刻以降（TIM-6）
@@ -112,9 +117,7 @@ const RELEASED = new Set(['cancelled', 'no_show', 'admin_cancelled', 'finished',
 // 記録から埋められなかったもの。schema.md 5.1.1）は出さない。要素は選ばずにそのまま返す
 export function checkMyReservations({ user, userActive, released, since }) {
   if (user === null) return { ok: false, code: 'NOT_FOUND_USER' };
-  const reservations = userActive
-    .filter(isActive)
-    .sort((a, b) => a.start_at - b.start_at || a.id - b.id);
+  const reservations = userActive.filter(isActive).sort(byStart);
   const releasedList = released
     .filter((reservation) => RELEASED.has(reservation.status) && reservation.released_at !== null && reservation.released_at >= since)
     .sort((a, b) => b.released_at - a.released_at || b.id - a.id);

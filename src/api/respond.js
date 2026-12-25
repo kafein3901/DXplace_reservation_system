@@ -37,6 +37,11 @@ export function refuse(code, extraHeaders) {
   return jsonResponse(statusForCode(code), { ok: false, error: { code } }, extraHeaders);
 }
 
+// 判定の結果を応答にする。{ ok: true, data } か { ok: false, code }
+export function respond(result) {
+  return result.ok ? ok(result.data) : refuse(result.code);
+}
+
 // 想定していない例外。コードを付けない
 export function serverError() {
   return jsonResponse(500, { ok: false });
