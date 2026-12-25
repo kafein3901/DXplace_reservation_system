@@ -1,17 +1,15 @@
 # 画面
 
-- 状態：決定（2026-11-19 の詳細設計のレビューの後）
-- 日付：2026-11-19（2026-11-20 に USR-3・USR-7 の修正に合わせて 2.4・2.7・3.1・3.3・3.4・5・6.2 の段 5 と段 9・7 を直した）
-- 関係する要件：PRE-5, USR-1〜USR-7, ADM-1〜ADM-3, TIM-1, TIM-2, TIM-6, RSV-2〜RSV-27, VIW-1〜VIW-3, MNG-1〜MNG-4, LOG-2, SEC-1, SEC-4, NFR-1〜NFR-3, FUT-1, OPN-1
-- 前提：[testing-and-deploy.md](../basic/testing-and-deploy.md) 1・5（手で確かめるもの、環境）、[screens-and-api.md](../basic/screens-and-api.md) 1〜3, 6〜8（画面の一覧と遷移、時刻の形、応答の形、表示の決まり）、[architecture.md](../basic/architecture.md) 4〜6（`public/` の決まり、端末に持つもの）、[auth.md](../basic/auth.md) 2（QR コード、`#k=`、qrcode-generator）・5（パスワードと ID の条件）・8、[api.md](api.md) 1, 5（応答の形、版の食い違い）、[error-codes.md](error-codes.md) 1（汎用の文）
+- 関係する要件：PRE-5, USR-1〜USR-11, ADM-1〜ADM-3, TIM-1, TIM-2, TIM-6, RSV-2〜RSV-27, VIW-1〜VIW-7, MNG-1〜MNG-4, LOG-1, LOG-2, LOG-4, SEC-1, SEC-4, NFR-1〜NFR-3, FUT-1, FUT-5, OPN-1
+- 前提：[testing-and-deploy.md#test-layers](../basic/testing-and-deploy.md)・[testing-and-deploy.md#environments](../basic/testing-and-deploy.md)（手で確かめるもの、環境）、[screens-and-api.md](../basic/screens-and-api.md)（画面の一覧と遷移、利用者として誰かの渡し方、時刻の形、応答の形、表示の決まり）、[architecture.md#code-layout](../basic/architecture.md)・[architecture.md#pages](../basic/architecture.md)・[architecture.md#client-storage](../basic/architecture.md)（`public/` の決まり、端末に置くもの）、[design-values.md](../basic/design-values.md)（開こうとしていた機器を古いとみなす時間）、[auth.md#shared-info-qr](../basic/auth.md)（QR コード、`#k=`、qrcode-generator）・[auth.md#value-rules](../basic/auth.md)（パスワードと ID の条件）・[auth.md#responses](../basic/auth.md)、[api.md#response](api.md), [api.md#version-mismatch](api.md)（応答の形、版の食い違い）、[error-codes.md#rules](error-codes.md)（汎用の文）
 
-ここでは、画面のファイルの分け方、すべての画面に共通の動き、画面ごとの項目と動き（3・4）、コードごとの文（5）、手で確かめる手順（6）を決める。
+ここでは、画面のファイルの分け方、すべての画面に共通の動き、画面ごとの項目と動き、コードごとの文を決める。
 
-**方針：v0.1.0 の画面は作り込まない（2026-11-19 に開発者が決定）。** 機能が動くことを手で確かめられれば足りる。見た目と使い勝手の工夫は最小限にする。
+方針：v0.1.0 の画面は作り込まない。機能が動くことを手で確かめられれば足りる。見た目と使い勝手の工夫は最小限にする。
 
-## 1. ファイルの分け方
+## ファイルの分け方 {#files}
 
-```
+```text
 public/
   index.html        利用者の画面
   admin.html        管理者の画面
@@ -19,767 +17,243 @@ public/
   js/api.js         callApi だけ
   js/messages.js    コード → 文
   js/time.js        時刻の文字列の表示と足し引き
-  js/user.js        利用者の画面の動き
-  js/admin.js       管理者の画面の動き
+  js/screen.js      利用者と管理者の画面に共通の、画面の切り替えと部品
+  js/user.js        利用者の画面の入口
+  js/user/          利用者の画面の動き（画面ごとに1ファイル）
+  js/admin.js       管理者の画面の入口
+  js/admin/         管理者の画面の動き（画面ごとに1ファイル）
   js/vendor/qrcode.js   qrcode-generator（管理者の画面だけで読む）
 ```
 
 | ファイル | 中身 |
-| --- | --- |
-| `index.html`・`admin.html` | 画面（screens-and-api.md 1 の表の1行）ごとに `<section>` を1つ置き、`hidden` 属性を付け外しして切り替える。URL は変えない（screens-and-api.md 1）。上に画面を切り替えるボタンを並べる。項目の並びは HTML に書き、JS で作るのは一覧の行と選択肢だけ。`<html lang="ja">` と `viewport` の `meta` を付ける。入力欄には `<label>` を付ける |
+|---|---|
+| `index.html`・`admin.html` | 画面（screens-and-api.md#page-structure の表の1行）ごとに `<section>` を1つ置き、`hidden` 属性を付け外しして切り替える。URL は変えない（screens-and-api.md#page-structure）。上に画面を切り替えるボタンを並べる。項目の並びは HTML に書き、JS で作るのは一覧の行と選択肢だけ。`<html lang="ja">` と `viewport` の `meta` を付ける。入力欄には `<label>` を付ける |
 | `css/style.css` | 2つの HTML で共有する1つのファイル。スマートフォンの幅に合わせた最小限の見た目 |
-| `js/api.js` | `callApi(method, path, body)` だけ（下の 2.1） |
+| `js/api.js` | `callApi(method, path, body)` だけ（#api-calls） |
 | `js/messages.js` | `messageFor(code, screen)` と、コードから文を引く表。表の中身と `screen` の扱いは 5 |
-| `js/time.js` | 時刻の文字列から表示を作る関数（`11月20日 10:00`、日付付きの時間帯）と、`Date.UTC` での足し引き（2.8）。`user.js` と `admin.js` の両方が使うので分ける |
-| `js/user.js`・`js/admin.js` | それぞれの画面の動き。利用者として誰か（USR-3）は `user.js` のモジュールの中の変数にだけ持つ（architecture.md 6） |
-| `js/vendor/qrcode.js` | qrcode-generator（MIT ライセンス。auth.md 2） |
+| `js/time.js` | 時刻の文字列から表示を作る関数（`11月20日 10:00`、日付付きの時間帯）、`Date.UTC` での足し引き（#display-rules）、時刻の文字列をミリ秒に直す関数 `toMs(s)`（`Date.UTC(年, 月 − 1, 日, 時, 分) − 9時間`。screens/user.md#remaining）、残りのミリ秒から「1時間5分」の形の文字列を作る関数（screens/user.md#remaining）。利用者と管理者の両方の画面が使うので分ける |
+| `js/screen.js` | 画面の切り替え、文を出す場所（#message-area）、送っている間にボタンを止める処理（#double-submit）、一覧の行と機器の選択肢を作る関数。利用者と管理者の両方の画面が使う |
+| `js/user.js`・`js/admin.js` | 画面のモジュールを読み込み、開いたときに出す画面を決める（#on-open） |
+| `js/user/`・`js/admin/` | それぞれの画面の動き。分け方は #screen-modules |
+| `js/vendor/qrcode.js` | qrcode-generator（MIT ライセンス。auth.md#shared-info-qr） |
 
-### 1.1 読み込み方
+### 読み込み方 {#loading}
 
-- 自分で書く JS は `<script type="module">` で読み、`import` / `export` でつなぐ。`index.html` は `user.js` を、`admin.html` は `admin.js` を読み、そこから `api.js`・`messages.js`・`time.js` を `import` する。NFR-1 のブラウザはすべて ES モジュールを読める。
+- 自分で書く JS は `<script type="module">` で読み、`import` / `export` でつなぐ。`index.html` は `user.js` を、`admin.html` は `admin.js` を読み、そこからほかのファイルを `import` する。NFR-1 のブラウザはすべて ES モジュールを読める。
 - `vendor/qrcode.js` は配布物がグローバル変数（`qrcode`）を作る形なので、`admin.html` でふつうの `<script>` として `admin.js` より前に読む。
 - 外部の CDN などからは何も読まない。すべて `public/` から配る。
 
-### 1.2 qrcode-generator の版
+### qrcode-generator の版 {#qrcode-generator}
 
 - 版は 2.0.4（2025-08 公開。2026-11-19 時点の最新）に固定する。npm の配布物から、ブラウザでそのまま読めるファイルだけを `public/js/vendor/qrcode.js` に写す。
 - ファイルの先頭に、ライブラリの名前・版・出典の URL・ライセンスをコメントで書く。版を上げるときは、ファイルを置き換え、このコメントとこの節を直す。
-- 2.0.4 にブラウザでそのまま読める形（グローバル変数を作るファイル）がないとわかったら、実装のときに 1.4.4 を使い、この節を直す。描き方は 4.7。4.7 で使う `qrcode(typeNumber, errorCorrectionLevel)`・`addData`・`make`・`createDataURL(cellSize, margin)` が写した版にあることを、実装のときに確かめる。
+- 2.0.4 にブラウザでそのまま読める形（グローバル変数を作るファイル）がないとわかったら、実装のときに 1.4.4 を使い、この節を直す。描き方は screens/admin.md#shared-info。screens/admin.md#shared-info で使う `qrcode(typeNumber, errorCorrectionLevel)`・`addData`・`make`・`createDataURL(cellSize, margin)` が写した版にあることを、実装のときに確かめる。
 
-## 2. 共通の動き
+### 画面の動きの分け方 {#screen-modules}
 
-### 2.1 API の呼び方（`api.js`）
+画面ごとに1ファイルに分け、画面をまたいで使うものは次のファイルに置く。
+
+| ファイル | 中身 |
+|---|---|
+| `user/navigation.js` | 画面の移り方、覚えている行き先、断られたときに画面を移る関数（#auto-navigation）、上の帯のボタン |
+| `user/current-user.js` | 操作している利用者（screens/user.md#overview の利用者の変数）と、自動のログイン（#client-storage）を待つ仕組み |
+| `user/request.js` | 台帳を呼び、覚えた利用者が `NOT_FOUND_USER` を受けたら覚えた内容を消す（#auto-navigation） |
+| `user/storage.js` | `localStorage` の読み書き（#client-storage）。使うのは利用者の画面だけ |
+| `user/server-now.js` | 直近の応答の `now` |
+| `user/remaining.js` | 残りの時間の計算と表示（screens/user.md#remaining） |
+| `user/free.js`・`user/day.js`・`user/booking.js`・`user/mine.js`・`user/account.js` | 空きの一覧（screens/user.md#free-devices）、機器の予約状況（screens/user.md#day）、確保と予約なしの利用（screens/user.md#reserve・screens/user.md#walk-in）、自分の予約（screens/user.md#my-reservations）、ログイン・登録・自分の情報（screens/user.md#account） |
+| `admin/navigation.js` | 画面の移り方、認証している管理者（screens/admin.md#overview の管理者の変数）、断られたときに認証の画面へ移る関数（#auto-navigation） |
+| `admin/labels.js` | 2つ以上の画面で使う呼び名 |
+| `admin/auth.js`・`admin/devices.js`・`admin/reservations.js`・`admin/settings.js`・`admin/admins.js`・`admin/shared-info.js`・`admin/users.js` | screens/admin.md#login・screens/admin.md#devices・screens/admin.md#reservations・screens/admin.md#settings・screens/admin.md#admins・screens/admin.md#shared-info・screens/admin.md#user-intros の画面 |
+
+画面のファイルは、画面を出すたびに呼ぶ処理を `navigation.js` の `defineScreen(name, …)` に渡す。`navigation.js` は画面のファイルを `import` しないので、画面の移り方は、画面を足しても変わらない。
+
+画面を足すときは、次のファイルを変える。
+
+1. `index.html` か `admin.html` に `<section>` を足す。上の帯から開く画面なら、`data-screen` を付けたボタンも足す。
+2. `user/` か `admin/` に画面のファイルを足し、`defineScreen` を呼ぶ。
+3. 入口の `user.js` か `admin.js` で、足したファイルを `import` する。
+4. ログインが要る利用者の画面なら、`user/navigation.js` の `NEEDS_USER` に画面の名前を足す。
+
+## 共通の動き {#common}
+
+### API の呼び方（`api.js`） {#api-calls}
 
 `callApi(method, path, body)` は、どの場合も次の2つの形のどちらかを返す（例外を投げない）。
 
 | 場合 | 返す値 |
-| --- | --- |
+|---|---|
 | `ok` が真の JSON | `{ ok: true, data }` |
 | `ok` が偽で `error.code` がある JSON | `{ ok: false, code }` |
 | 500（コードのない応答）、JSON として読めない応答（FUT-1 の基盤の停止など）、通信の失敗（`fetch` が失敗した） | `{ ok: false, code: null }` |
 
-- `POST` は `Content-Type: application/json` を付け、本文を `JSON.stringify(body ?? {})` で送る。本文のない API でも `{}` を送る（api.md 2）。`GET` は本文を付けない。
-- Cookie はブラウザが送る（同じオリジンの `fetch` の既定）。画面は Cookie に触れない（`HttpOnly`。architecture.md 6）。
-- 応答の HTTP の状態コードではなく、本文の `ok` と `error.code` で分ける。HTTP はコードの頭から決まっている（error-codes.md 1）ので、画面が別に見る必要がない。
+- `POST` は `Content-Type: application/json` を付け、本文を `JSON.stringify(body ?? {})` で送る。本文のない API でも `{}` を送る（api.md#request）。`GET` は本文を付けない。
+- Cookie はブラウザが送る（同じオリジンの `fetch` の既定）。画面は Cookie に触れない（`HttpOnly`。architecture.md#client-storage）。
+- 応答の HTTP の状態コードではなく、本文の `ok` と `error.code` で分ける。HTTP はコードの頭から決まっている（error-codes.md#rules）ので、画面が別に見る必要がない。
 
-### 2.2 文の出し方（`messages.js`）
+### 文の出し方（`messages.js`） {#messages}
 
-- `messageFor(code, screen)` が文を返す（`screen` の扱いは 5 の頭）。表にないコードと `null` には汎用の文を返す（error-codes.md 1）。
+- `messageFor(code, screen)` が文を返す（`screen` の扱いは screens/messages.md の冒頭）。表にないコードと `null` には汎用の文を返す（error-codes.md#rules）。
 - 汎用の文は2つ。
 
 | 場合 | 文 |
-| --- | --- |
+|---|---|
 | `code` が `null`、または表にないコード | うまくいきませんでした。時間をおいてもう一度試してください。 |
-| `NOT_FOUND_API` | 画面が古い可能性があります。再読み込みしてください。（api.md 5 の版の食い違い） |
+| `NOT_FOUND_API` | 画面が古い可能性があります。再読み込みしてください。（api.md#version-mismatch の版の食い違い） |
 
-- そのほかのコードの文は 5 の表に書く。
+- そのほかのコードの文は screens/messages.md の表に書く。
 
-### 2.3 文を出す場所
+### 文を出す場所 {#message-area}
 
 - 画面（`<section>`）ごとに `.message` の要素を1つ置き、エラーの文も成功の文（例：「予約しました」）もここに出す。エラーか成功かは CSS のクラスで見分ける。
 - 新しい文は前の文を置き換える。操作を始めたとき、画面を切り替えたときに消す。
 - 文は `textContent` で入れる。
 
-### 2.4 自動で画面を移るコード
+### 自動で画面を移るコード {#auto-navigation}
 
-どの API の応答でも、次のコードを受けたら画面を移り、移った先の `.message` に文を出す。ほかのコードは、その画面で文を出すだけ（画面ごとの読み直しは 2.8 と 3・4）。
+どの API の応答でも、次のコードを受けたら画面を移り、移った先の `.message` に文を出す。ほかのコードは、その画面で文を出すだけ（画面ごとの読み直しは #display-rules と、画面ごとの節）。
 
 | 画面 | コード | 移る先 |
-| --- | --- | --- |
+|---|---|---|
 | 利用者 | `AUTH_REQUIRED`、`AUTH_REVOKED` | 利用の開始 |
-| 利用者 | `NOT_FOUND_USER` | ログイン（error-codes.md 3.4）。ログインの画面で受けたときは移らずに文を出す（3.3.2） |
+| 利用者 | `NOT_FOUND_USER` | ログイン（error-codes.md#not-found）。ログインの画面で受けたときは移らずに文を出す（screens/user.md#login）。自動のログイン（#client-storage）で受けたときも移らない |
 | 管理者 | `AUTH_REQUIRED`、`AUTH_REVOKED` | 認証 |
 
-`callApi` の呼び手ごとに書かず、`user.js`・`admin.js` の中で応答を受け取る1つの関数にまとめる。
+`callApi` の呼び手ごとに書かず、`user/navigation.js`・`admin/navigation.js` の `showError(code)` にまとめる。
 
-### 2.5 開いたときの動き
+- 利用者の画面が台帳を呼ぶ関数（`user/request.js`）は、`NOT_FOUND_USER` を受けたとき、送った本文の `role`・`student_id` が端末に覚えた識別の組（#client-storage）と同じなら、覚えた内容を消す（USR-8、screens-and-api.md#acting-user の 7）。画面を移るかどうかによらず、どの API の応答でも同じにする。
+- 管理者の画面は `NOT_FOUND_USER` で移らない（利用者の自己紹介の画面で文を出す。screens/admin.md#user-intros）。
 
-**`index.html`**（auth.md 2、api.md 8.11、8.13）
+### 開いたときの動き {#on-open}
 
-1. URL に `#k=` があれば、値を取り出して `POST /api/session` に `{ k }` を送り、応答を待たずに `history.replaceState` で URL から `#` 以降を消す。成功なら予約状況の画面を出す。断られたら利用の開始の画面にコードの文を出す。
-2. `#k=` がなければ `GET /api/session` を呼ぶ。`active` が真なら予約状況の画面を出す。偽なら利用の開始の画面に `reason` の文を出す。
+#### `index.html`（auth.md#shared-info-qr、api/session.md#start、api/session.md#status、VIW-5、USR-8） {#open-index}
 
-**`admin.html`**（api.md 8.6）
+1. URL の `?device=` を読む（#device-url）。値が正の整数の形なら、その番号を「開こうとしている機器」とする。形が違えば「正しくない機器の URL」の印を付ける。`?device=` がなければ、どちらもない。
+2. URL に `#k=` があれば、値を取り出して `POST /api/session` に `{ k }` を送り、応答を待たずに `history.replaceState` で URL から `#` 以降を消す（`?device=` は消さない）。成功なら下の「利用を始めた後」に進む。断られたら利用の開始の画面にコードの文を出す。
+3. `#k=` がなければ `GET /api/session` を呼ぶ。`active` が真なら下の「利用を始めた後」に進む。偽なら利用の開始の画面に `reason` の文を出す。
+4. 2・3 で利用を始められなかったとき、開こうとしている機器があり、応答の `now_ms` を受け取っていれば（3 の `GET` が `active: false` を返したとき）、その番号と `now_ms` を端末に控え（#client-storage の `dxp_device`）、利用の開始の画面の文に「掲示の QR コードを読むと、この機器の予約状況が開きます。」を続けて出す（VIW-5）。正しくない機器の URL のときは控えない。`now_ms` を受け取っていないとき（2 の `POST` が断られた・届かなかった、3 の `GET` が届かなかった）は控えず、前の控えにも触れず、案内の文も続けない（#client-storage の「`now_ms` が届く前」）。
 
-1. `GET /api/admin/me` を呼ぶ。成功なら機器の画面を出す。`AUTH_REQUIRED`・`AUTH_REVOKED` なら認証の画面を出す（2.4）。
+利用を始めた後（成功、または証明が有効）：
+
+1. 端末に覚えた利用者（#client-storage の `dxp_user`）があれば、自動のログインを始める（#client-storage）。応答を待たずに次へ進む（空きの一覧の表示を待たせない）。
+2. 出す画面を、次の順に決める。
+   1. 正しくない機器の URL なら、空きの一覧（screens/user.md#free-devices）を出し、`NOT_FOUND_DEVICE` の文（「この機器は見つかりません…」）を出す。API で機器を確かめない（VIW-5、screens-and-api.md#user-screens）。
+   2. 開こうとしている機器があれば、その機器の今日の予約状況（screens/user.md#day）を出す。
+   3. 端末に控えた機器（`dxp_device`）があり、古くなければ（#client-storage。今の時刻は、利用を始めた 2・3 の応答の `now_ms`）、その機器の今日の予約状況を出す。
+   4. どれでもなければ空きの一覧を出す。
+3. #messages・#message-area で予約状況を出したら、控えた機器を消す（その機器を開いたとき。architecture.md#client-storage）。#message-area で古かったときも消す。
+
+#### `admin.html`（api/admin-auth.md#me） {#open-admin}
+
+1. `GET /api/admin/me` を呼ぶ。成功なら機器の画面を出す。`AUTH_REQUIRED`・`AUTH_REVOKED` なら認証の画面を出す（#auto-navigation）。
 
 細部（`#k=` の値の取り出し方、利用の開始の画面の文の出し分け）は 3 で書く。
 
-### 2.6 二重送信の防止
+### 二重送信の防止 {#double-submit}
 
 - 操作のボタンは、押してから応答が返るまで `disabled` にし、`finally` で戻す。止めるのは押したボタンだけ。
 - ほかのボタンは止めない。同時に送られても台帳が1つずつ処理し、後のものは理由を付けて断られる（RSV-23）。
 
-### 2.7 確かめ（`confirm()`）
+### 確かめ（`confirm()`） {#confirm}
 
 取り消せない操作にだけ、送る前に `window.confirm()` で確かめる。`false` なら送らない。
 
 | 確かめる | 確かめない |
-| --- | --- |
-| 予約の取消（利用者・管理者）、利用終了、管理者による終了、機器の削除、管理者の削除、共有された情報の変更 | 確保、予約なしの利用、利用開始、時間帯の変更、数値の変更、ログイン・登録・名前と期生の変更、管理者の作成、パスワードの設定し直し、機器の追加・名前の変更、管理者の認証を解く |
+|---|---|
+| 予約の取消（利用者・管理者）、利用終了、管理者による終了、機器の削除、管理者の削除、共有された情報の変更、管理者による自己紹介の削除 | 確保、予約なしの利用、利用開始、時間帯の変更、数値の変更、ログイン・登録・名前と期生の変更・自己紹介の保存（空にして削除するときを含む）、ログアウト、管理者の作成、パスワードの設定し直し、機器の追加・名前の変更、管理者の認証を解く |
 
-- 確かめないものは、誤っても同じ画面の操作で直せるか、取消で戻せる。
-- 確かめの文は 3・4 で書く。影響の範囲を前もって示すこと（何件の予約が消えるか、など）は 10章で除かれているので、文に数を入れない。
+- 確かめないものは、誤っても同じ画面の操作で直せるか、取消で戻せる。利用者が自分の自己紹介を空にして保存したときも、入れ直して保存すれば戻せる（消した本文は記録に残る）。管理者による自己紹介の削除は、管理者には本文を入れ直す手段がないので確かめる。
+- 確かめの文は画面ごとの節に書く。影響の範囲を前もって示すこと（何件の予約が消えるか、など）は requirements.md#out-of-scope で除かれているので、文に数を入れない。
 
-### 2.8 表示の決まり
+### 表示の決まり {#display-rules}
 
-- **`innerHTML` を使わない（SEC-1）。** 静的な部分にも使わない。文字列は `textContent` で入れ、要素は `document.createElement` で作り、中身を消すときは `replaceChildren()` を使う。`innerHTML` が1か所もなければ、利用者の入力を HTML として入れる場所がないことを検索で確かめられる。
-- **時刻は文字列のまま扱う（TIM-1）。** API の `YYYY-MM-DDTHH:mm`・`YYYY-MM-DD` は日本時間なので、文字列を切り分けて表示を作る（例：`2026-11-20T10:00` → `11月20日 10:00`）。`Date` で端末のタイムゾーンに直さない。
+- `innerHTML` を使わない（SEC-1）。静的な部分にも使わない。文字列は `textContent` で入れ、要素は `document.createElement` で作り、中身を消すときは `replaceChildren()` を使う。`innerHTML` が1か所もなければ、利用者の入力を HTML として入れる場所がないことを検索で確かめられる。
+- 時刻は文字列のまま扱う（TIM-1）。API の `YYYY-MM-DDTHH:mm`・`YYYY-MM-DD` は日本時間なので、文字列を切り分けて表示を作る（例：`2026-11-20T10:00` → `11月20日 10:00`）。`Date` で端末のタイムゾーンに直さない。
   - 時刻を足し引きする（例：終了時刻の初期値を開始の1時間後にする）ときは、日本時間の値をそのまま `Date.UTC` で作り、`getUTC*` で読み戻す。端末のタイムゾーンに左右されない。
-  - `Date` から表示を作るときは `timeZone: 'Asia/Tokyo'` を付ける（screens-and-api.md 8）。
-- **初期値は応答の `now` から作る（TIM-1）。** 日の初期値、時刻の入力の初期値、操作を出すかどうか（開始時刻の前か、など）は、直近の応答の `now`（利用者の機器の一覧 api.md 8.22、予約状況 8.24、自分の予約 8.29）から作る。`new Date()` で端末の時計を読まない。
-- **操作の後は取り直す（VIW-3）。** 操作が成功したら、関係する一覧を API から取り直して描き直す。`NOT_FOUND_RESERVATION`・`NOT_FOUND_DEVICE`・`NOT_FOUND_ADMIN` と `STATE_*` を受けたときも、表示が古くなっているので文を出したうえで取り直す。どの一覧を取り直すかは 3・4 で書く。
-- **ページを読み込み直さない。** 利用者として誰か（USR-3）が消えるため。読み込み直すのは利用者が自分でするときだけ（`NOT_FOUND_API` の文）。
+  - `Date` から表示を作るときは `timeZone: 'Asia/Tokyo'` を付ける（screens-and-api.md#display-rules）。
+- 初期値は応答の `now` から作る（TIM-1）。日の初期値、時刻の入力の初期値、操作を出すかどうか（開始時刻の前か、など）、空きの一覧の「いつまで」に日付を付けるかは、直近の応答の `now`（利用者の機器の一覧 api/devices.md#user-list、予約状況 api/reservations.md#day、自分の予約 api/my-reservations.md#list）から作る。`new Date()`・`Date.now()` で端末の時計を読まない。
+- 残りの時間は `now_ms` と経過時間から数える（VIW-7、TIM-1）。自分の予約の応答の `now_ms` に、`performance.now()` で測った受け取ってからの経過時間を足す（screens/user.md#remaining）。`performance.now()` は端末の時計の時刻ではなく、ページを開いてからの経過時間なので、端末の時計を変えても変わらない。
+- 自己紹介は改行だけを改行として見せる（USR-11、screens-and-api.md#display-rules）。本文を `textContent` で入れ、その要素に CSS の `white-space: pre-wrap` を付ける。書式（Markdown など）は解釈しない。
+- 操作の後は取り直す（VIW-3）。操作が成功したら、関係する一覧を API から取り直して描き直す。`NOT_FOUND_RESERVATION`・`NOT_FOUND_DEVICE`・`NOT_FOUND_ADMIN`・`NOT_FOUND_USER`（管理者の画面）と `STATE_*` を受けたときも、表示が古くなっているので文を出したうえで取り直す。どの一覧を取り直すかは画面ごとの節に書く。
+- ページを読み込み直さない。利用者として誰か（USR-3）が消えるため。読み込み直すのは利用者が自分でするときだけ（`NOT_FOUND_API` の文）。
 
-### 2.9 画面での検証
+### 画面での検証 {#client-validation}
 
 - 送る前に確かめるのは、空の欄と、数で送る欄（期生・数値の設定）の値が数でないことだけ。当てはまれば送らずに `.message` に文を出す。
 - 文字数、形式、時刻の前後などは確かめない。台帳が必ず確かめるので（USR-1、RSV-24）、画面で二重に持たない。ただし入力欄の `maxlength` などの HTML の属性は、打ち間違いを早く知らせるために付けてよい（各画面の節で書く）。
+- 自己紹介の欄は空でも送る（空にして保存すると削除になる。USR-11）。
 
-## 3. 利用者の画面
+### 端末に置くもの（`localStorage`。USR-8、VIW-5、architecture.md#client-storage） {#client-storage}
 
-`index.html` の画面（screens-and-api.md 2）ごとに、項目・開いたときに呼ぶ API・操作と送る値・成功したとき・コードごとの動きを書く。2 の共通の動き（二重送信の防止、`textContent`、2.4 の自動の遷移、2.8 の取り直し）は繰り返さない。文は 5 の表から `messageFor` で引く。
+利用者の画面は、次の2つのキーだけを `localStorage` に置く。値は `JSON.stringify` した文字列。
 
-### 3.1 全体
+| キー | 値の形 | 置くもの |
+|---|---|---|
+| `dxp_user` | `{"role":"student","student_id":"12345678"}` | 覚えさせた利用者の識別の組（USR-8）。値は登録・ログインの応答の `role`・`student_id`（そろえた値）。名前・期生・自己紹介は置かない |
+| `dxp_device` | `{"device_id":3,"saved_at":1795186800000}` | 開こうとしていた機器の番号（数値）と、置いた時刻（ミリ秒の数値。置くときに受け取った `/api/session` の応答の `now_ms`）（VIW-5） |
 
-- **上の帯。** 「予約状況」「自分の予約」「名前・期生の変更」「ログイン」の4つのボタンと、操作する人の表示を置く（操作する人の表示は10章の「誰として操作しているかの表示」に当たらないものとする。screens-and-api.md「要件の読み方」。2026-11-20 に開発者が決定）。表示は、利用者を持っていれば「操作する人：山田（12期・生徒）」（教員は「山田（教員）」）、なければ「操作する人：未ログイン」。利用の開始の画面では帯を隠す（まだ何もできないため）。
-- **利用者の変数。** 登録・ログイン・名前と期生の変更（api.md 8.15）の応答の `{ role, student_id, name, cohort }` を `user.js` のモジュールの変数に1つだけ持つ（USR-3、architecture.md 6）。なければ `null`。以後の操作の識別の組は、この `role`・`student_id`（そろえた値）を送る（api.md 8.16）。
-- **選んでいる機器と日。** 予約状況で選んだ機器の番号と名前、日を変数に持ち、番号は `Number(<select> の値)` で数として持つ（`device_id` は数値で送る。api.md 8.25）。確保・予約なしの利用はその機器に対して行う（この2つの画面では機器を選び直さない）。
-- **直近の `now`。** 8.22・8.24・8.29 の応答の `now` を1つの変数に上書きで持ち、初期値と出し分けはこれから作る（2.8）。
-- **画面を出すたびに取り直す。** 予約状況と自分の予約は、その画面を出すたびに API を呼んで描き直す。ほかの画面で操作が成功した後に戻っても最新になるので、「自分の予約と予約状況を取り直す」（VIW-3）は、戻る先の画面を出すことで満たす。
-- **移った先に文を出す順。** 画面を切り替えて `.message` を消し（2.3）、移った先に文を入れてから、取り直しを呼ぶ。取り直しは `.message` を消さない（2.3 の「操作を始めたとき」に当たらない）。取り直しが断られたときだけ、その文で置き換える。
-- **利用者が要る画面。** 確保・予約なしの利用・自分の予約・名前と期生の変更を出そうとして利用者の変数が `null` なら、行き先を覚えてログインを出す（screens-and-api.md 2）。ログインか登録が成功したら、覚えた行き先を出す。ログインと登録の画面を行き来しても、覚えた行き先は消さない。
-- **時刻の表示。** `YYYY-MM-DDTHH:mm` を切り分けて `11月20日 10:00` の形にする（2.8）。予約状況の一覧だけは、選んだ日と同じ日の時刻を `10:00` と時刻だけで出す（3.4）。
+読み書きの決まり：
 
-### 3.2 利用の開始（USR-2）
+- 読み書きと消すことを、すべて `try`/`catch` で包む。ブラウザの設定などで `localStorage` が使えないと、読むだけでも例外が出ることがある。例外が出たら、読むときは「ない」とし、書く・消すときは何もしなかったものとして続ける（覚えさせない動きに戻す。architecture.md#client-storage）。
+- 読むたびに `window.localStorage` から引く。モジュールの読み込みのときに変数に写しておかない（使えなくなったときに例外を受けられ、手で確かめるときにコンソールから使えなくできる。manual-test.md#steps の段 9）。
+- 読んだ値の形を確かめる。JSON として読めない、`dxp_user` の `role` が `student`・`teacher` でない、`student_id` が文字列でない、`dxp_device` の `device_id` が正の安全な整数でない、`saved_at` が数でない、のどれかなら、ないものとして扱い、そのキーを消す。
+- 2つのキーのほかは置かない。`sessionStorage` も使わない（screens-and-api.md#page-structure）。
 
-- 項目：案内の文（`.message`）だけ。入力欄もボタンも置かない。値は QR コードの URL からだけ受け取る（auth.md 2）。
-- 開いたときの動きは 2.5。`#k=` の値は `new URLSearchParams(location.hash.slice(1)).get('k')` で取り出す。`k` が空の文字列でもそのまま送り、台帳が `AUTH_SHARED_INFO_WRONG` で断る（画面で判定しない）。`#` があって `k` がなければ、`#k=` がないものとして 2.5 の 2 に進む。
-- 成功したら予約状況を出す（3.4）。
-- 文を出すコード：`AUTH_REQUIRED`（「QR コードを読んでください」）、`AUTH_REVOKED`、`AUTH_SHARED_INFO_UNSET`、`AUTH_SHARED_INFO_WRONG`、`LIMIT_ATTEMPTS`。`GET /api/session` の `active` が偽のときは `reason` のコードの文を出す（api.md 8.13）。
-- ほかの画面で `AUTH_REQUIRED`・`AUTH_REVOKED` を受けて移ってきたときも（2.4）、そのコードの文を出す。利用者の変数は消さない（QR コードを読み直して開き直すと、どのみちページが読み込まれて消える）。
+`dxp_user` を変えるとき（USR-8、screens-and-api.md#acting-user の 7）：
 
-### 3.3 ログイン・登録・名前と期生の変更（USR-3〜USR-7）
+| 場合 | `dxp_user` |
+|---|---|
+| ログインか登録が成功し、「この端末に覚えさせる」にチェックがある | 応答の `role`・`student_id` で置き換える（前の利用者の内容があっても） |
+| ログインか登録が成功し、チェックがない | 消す。覚えていた利用者と同じ利用者でも消す |
+| ログインか登録が断られた・届かなかった（下の `NOT_FOUND_USER` を除く） | 触れない |
+| どの API でも、送った `role`・`student_id` が `dxp_user` と同じ要求が `NOT_FOUND_USER` を受けた | 消す（#auto-navigation。覚えた利用者がいないため） |
+| ログインの画面で別の識別の組を入れたログインが `NOT_FOUND_USER` を受けた | 触れない（利用者が切り替わっていないため） |
+| ログアウト（screens/user.md#overview） | 消す |
+| 自動のログイン（下）の成功 | 触れない |
+| 名前・期生の変更、自己紹介の保存の成功 | 触れない |
+| `AUTH_REQUIRED`・`AUTH_REVOKED` を受けた（共有された情報の変更で止まったときを含む） | 触れない（ADM-3。新しい QR コードで始め直せば同じ利用者になる。screens-and-api.md#requirement-notes） |
 
-2026-11-20 に要件の修正（USR-3・USR-7）に合わせて、それまでの「利用者の入力」の1つの画面を3つに分けた（screens-and-api.md 2）。
+- 「同じ」は、`role` と `student_id` の文字列が両方とも完全に一致することとする。ログインの画面で全角のまま入れた学籍番号は、そろえた値の `dxp_user` と一致しないので消さない（別の組として扱う。台帳がそろえて引いて `NOT_FOUND_USER` なら、覚えた利用者もいないが、次の自動のログインで消える）。
+- 置き換えようとして書き込みが失敗したとき（例外）は、ログインの成功の文に続けて「この端末には覚えさせられませんでした。」と出す。利用者は覚えさせたつもりで帰らずに済む。
 
-#### 3.3.1 3つに共通のこと
+自動のログイン（利用を始めた後の 1。#on-open）：
 
-- **欄の作り。** 生徒か教員かはラジオボタン2つ（生徒・教員。初めは選ばない）で、`role` に `student`・`teacher` を送る。学籍番号・名前は `type="text"`・`autocomplete="off"`。期生は `type="number"`・`min="1"`・`step="1"` で、`cohort` に `Number(欄の値)` を送る。教員では期生の欄を `hidden` にし、送らない。
-- **画面での検証（2.9）。** 送る前に、生徒・教員が選ばれていない、学籍番号・名前が空、生徒で期生が空、期生が数でない（`Number.isFinite` でない）なら送らず、「〇〇を入れてください」「期生は数で入れてください」を出す（その画面にある欄だけ）。小数・0 などは送り、台帳の `INPUT_COHORT` に任せる。
-- **学籍番号の前後の空白を画面で除く。** `trim()` で除いて送る。貼り付けたときに付く空白で断られないようにするため（使いやすさのため。台帳は除かずに断る。rules.md 6.4）。全角・大文字は画面でそろえない（台帳がそろえる）。名前は欄の値のまま送る（前後の空白は台帳が除く）。
-- **欄の `maxlength` は付けない。** 名前の上限はコードポイントで数える（rules.md 6.2）が、`maxlength` は UTF-16 の単位で数えるので食い違う。学籍番号は生徒と教員で上限が違う。
-- **成功したら**、応答の `{ role, student_id, name, cohort }` で利用者の変数を置き換え（3.1）、上の帯の表示を直す。
-- 断られたら、その画面に文を出す。利用者の変数は変えない（`NOT_FOUND_USER` を除く。下の 3.3.2・3.3.4）。
-- 欄の値は画面を切り替えても消さない（`hidden` で隠すだけ）。
-- 名前を置き換える前の確かめは置かない（10章、api.md 8.15.4）。
+- `dxp_user` の `role`・`student_id` を本文にして `POST /api/me/login` を呼ぶ。応答を待つ間も、空きの一覧などの画面はふつうに出す。
+- 成功したら、応答で利用者の変数を置き換え（screens/user.md#overview）、上の帯を直す。`dxp_user` には触れない。文は出さない（今の画面の文を消さない）。
+- `NOT_FOUND_USER` なら、`dxp_user` を消し（上の表）、今の画面に「この端末に覚えていた利用者が見つからないため、覚えた内容を消しました。ログインし直してください。」と出す。ログインの画面には移らない。
+- `AUTH_REQUIRED`・`AUTH_REVOKED` は #auto-navigation のとおり利用の開始に移る。そのほかの断り・届かなかったときは、`dxp_user` に触れず、利用者は未ログインのまま、今の画面にコードの文（#messages）を出す。
+- 利用者が要る画面（screens/user.md#overview）を出そうとしたときに自動のログインの応答を待っていれば、応答が届くまで待ってから、利用者の変数があるかで決める。
 
-#### 3.3.2 ログイン（USR-3, USR-4）
+`dxp_device` の古さ（VIW-5、design-values.md）は、次のように判定する。
 
-項目（並びは段 1 の確かめる順と同じ。api.md 8.15.3）：生徒か教員か、学籍番号、「ログイン」ボタン、「初めて使う人は登録」ボタン。
+- 置いてから30分を過ぎたものは古いとみなし、使わずに消す。置いた時刻と今の時刻は、どちらも `/api/session` の応答の `now_ms`（api/session.md#start・api/session.md#status）で比べる（screens-and-api.md#time-format）。置くときも、そのとき得た `now_ms` を置いた時刻（`saved_at`）にする。比べるときは、利用を始めた応答（#open-index の 2・3）の `now_ms` から `saved_at` を引いた値が 1,800,000（30分のミリ秒）を超えれば古いとする。端末の時計（`Date.now()`）は使わない（#display-rules）。
+- `now_ms` が届かないことがある。`/api/session` が断られた（`POST` の `AUTH_*`・`LIMIT_ATTEMPTS`・`INPUT_BODY` など。断る応答には `now_ms` がない）・届かなかった・500 を返したときは、控えを置かず、置いてある控えも使わず消さずに残す（#on-open の 4）。次に `/api/session` が成功したときの `now_ms` で比べ、そこで古ければ消す。
+- 開こうとしている機器を控えるときは、前の控えを置き換える（1つだけ持つ）。
 
-- 「ログイン」：`POST /api/me/login` に `role`・`student_id` を送る。
-- 成功したら、学籍番号の欄も応答の値（そろえた値）に置き換える。覚えた行き先（3.1）があればそこを出し、なければ予約状況を出す。移った先に「〇〇として操作します」と出す（〇〇は名前）。
-- 「初めて使う人は登録」：登録の画面を出す（3.3.3）。覚えた行き先はそのまま持つ。ログインの画面で選んだ生徒か教員か・学籍番号を、登録の画面の欄が空なら写す（入れ直さずに済むように）。
-- **ログインし直せば別の人に切り替えられる（USR-3）。** 帯の「ログイン」からいつでもこの画面を出せる。開いても利用者の変数は消さない（ログインが成功したときに置き換わる）。
-- `NOT_FOUND_USER` を受けたら、この画面に文（登録への案内。5.1）を出す。利用者の変数は変えない（前にログインしていた人のまま）。
-- ほかの画面で `NOT_FOUND_USER` を受けて移ってきたとき（2.4）は、利用者の変数を `null` にし、元の画面を行き先として覚える。
+### 機器の URL（VIW-5） {#device-url}
 
-#### 3.3.3 登録（USR-3〜USR-7）
+- 利用者の画面は `?device=番号` の付いた URL で開かれうる（screens-and-api.md#page-structure）。値は `new URLSearchParams(location.search).get('device')` で読む。
+- 正の整数の形とは、`^[1-9][0-9]*$` に合い、`Number(値)` が `Number.isSafeInteger` を通ること。空・`0`・`01`・`-1`・`1.5`・`abc`・全角の数字は形が違う。
+- 形が違うときは、機器の API を呼ばずに空きの一覧で「この機器は見つかりません」を出す（#on-open）。端末にも控えない。
+- 形が合うときは、利用を始めていれば予約状況でその機器を開く。機器があるかは、予約状況を開くときの機器の一覧（screens/user.md#day の開いたときの 1）で確かめる。削除された機器・ない機器なら、空きの一覧で「この機器は見つかりません」を出す。
+- URL の `?device=` は消さない。読み込み直すと、また同じ機器の予約状況が開く（掲示の QR コードを読んで開いたときと同じ動き）。
 
-項目（並びは api.md 8.15.2 と同じ）：生徒か教員か、学籍番号、名前、期生、「登録」ボタン、「ログインに戻る」ボタン。
+## 利用者の画面 {#user}
 
-- 「登録」：`POST /api/me/register` に `role`・`student_id`・`name`・`cohort` を送る。
-- 成功したら、その利用者でログインした状態になる（screens-and-api.md 2）。ログインの画面の欄（生徒か教員か・学籍番号）も応答の値に置き換える。覚えた行き先があればそこを出し、なければ予約状況を出す。移った先に「〇〇として操作します」と出す。
-- `RULE_USER_DUPLICATE` を受けたら、この画面に文（ログインへの案内。5.1）を出す。自動ではログインしない（学籍番号を打ち間違えて他の利用者と同じになったときに、気づかずにその人として操作しないように。api.md 8.15.2）。
-- 「ログインに戻る」：ログインの画面を出す。覚えた行き先はそのまま持つ。
+利用者の画面は [screens/user.md](screens/user.md) に書く。
 
-#### 3.3.4 名前・期生の変更（USR-5〜USR-7）
+## 管理者の画面 {#admin}
 
-利用者が要る画面（3.1）。項目：名前、期生（ログインしている利用者が教員なら隠す）、「変更する」ボタン。生徒か教員か・学籍番号の欄は置かない（ほかの利用者を選ぶ手段を持たない。screens-and-api.md 4）。
+管理者の画面は [screens/admin.md](screens/admin.md) に書く。
 
-- 出すたびに、名前・期生の欄を利用者の変数の値で入れ直す（期生だけ変えたいときに名前を打ち直さなくてよい）。断られた後に画面を移って戻ると、入れかけた値は消える。
-- 「変更する」：`POST /api/me/change` に、利用者の変数の `role`・`student_id` と、欄の `name`・`cohort` を送る。
-- 成功したら、この画面に「名前・期生を変えました」と出す（同じ値で決定しても成功する。台帳は何も書かない）。画面は移らない。
-- `NOT_FOUND_USER` は 2.4 のとおりログインの画面に移る。
+## 文の一覧 {#message-list}
 
-### 3.4 機器の予約状況（VIW-1〜VIW-3）
+画面に出す文は [screens/messages.md](screens/messages.md) に書く。
 
-項目：機器の選択（`<select>`）、日（`type="date"`）、「最新にする」ボタン、時間帯の一覧、「予約する」「予約なしで使い始める」ボタン。
+## 手で確かめる手順 {#manual-test}
 
-開いたとき（この画面を出すたび。3.1）：
+手で確かめる手順は [manual-test.md](../../guides/manual-test.md) に書く。
 
-1. `GET /api/devices`（api.md 8.22）を呼び、選択肢を作り直し、`now` を持つ。
-   - 機器が1つもなければ、一覧の場所に「機器がありません」と出し、2 に進まない。「予約する」「予約なしで使い始める」は `disabled` にする。
-   - 選んでいた機器が選択肢にあればそれを、なければ最初の機器を選ぶ。
-   - 日の欄が空なら、`now` の日（先頭の10文字）を入れる。空でなければ利用者が選んだ日を保つ。
-2. `GET /api/devices/{id}/day?date=日` を呼び（api.md 8.24）、一覧を描き、`now` を持つ。
+## 採らなかった案 {#rejected}
 
-機器・日を変えたとき、「最新にする」を押したときは 2 だけを行う。日の欄が空なら送らずに「日を選んでください」と出す。
-
-一覧の描き方：
-
-- 1行は「時間帯 状態 名前（期生）」。例：`10:00–11:00 予約済 山田（12期）`。教員は名前だけ。名前は `textContent` で入れる（SEC-1）。学籍番号は応答にないので出せない（VIW-2）。
-- 状態の文字：`reserved` は「予約済」、`in_use` は「利用中」、`finished` は「終了」、`admin_finished` は「管理者による終了」。前の2つ（確保済み）と後の2つ（利用があった時間帯）は CSS のクラスで色を分ける（VIW-1）。
-- **日をまたぐ時間帯は切らない。** 選んだ日と違う日の端だけ、日付を付けて出す（例：`22:00–11月21日 02:00`）。
-- 長さ0の利用（`start = end`）も `10:00–10:00 終了` として出す（rules.md 6.9）。
-- **空き。** 選んだ日の範囲 `[日 00:00, 翌日 00:00)` から、確保済み（`reserved`・`in_use`）の時間帯を除いた残りを「空き」の行として、開始時刻の順に間に挟む（rules.md 6.9 で空きは画面が描くと決めた）。ただし、空きの始まりは `now` より前にしない。今日なら今より前は空きに出さず、過去の日には空きを出さない（過去の時刻は確保できない。TIM-6）。こうすると、利用があった時間帯（終わりはどれも `now` 以前）と空きは重ならない。
-  - 計算は文字列の比較で行う。`YYYY-MM-DDTHH:mm` は同じ形どうしなら文字列の順と時刻の順が一致する。翌日の `00:00` は 2.8 の `Date.UTC` で作る。
-- `slots` が空で空きもない（過去の日）なら「この日の予約はありません」と出す。
-
-操作：
-
-- 「予約する」：確保を出す（3.5）。利用者がなければログインへ（3.1）。
-- 「予約なしで使い始める」：予約なしの利用を出す（3.6）。同上。
-- 機器が空いているかは画面で判定しない。空いていなければ台帳が `RULE_DEVICE_BUSY` で断る（RSV-24）。
-
-コードごとの動き：`INPUT_DATE` は文を出すだけ。`NOT_FOUND_DEVICE` は文を出し、開いたときの 1 からやり直す（機器の選択肢を読み直す。2.8）。
-
-### 3.5 確保（RSV-2〜RSV-6）
-
-- 項目：機器の名前（選んでいる機器。`textContent`）、開始時刻・終了時刻（`type="datetime-local"`。刻みは既定の1分）、「予約する」「戻る」ボタン。
-- 初期値（この画面を出すたび）：開始は「選んでいる日＋`now` の時刻」（今日なら `now` そのもの）、終了はその60分後（2.8 の `Date.UTC` で足す）。過去の日を選んでいれば過去の時刻になり、送れば `RULE_PAST` で断られる。
-- `now` の取り直し（2026-11-20 に開発者が決定）：この画面を出すたびに `GET /api/devices`（api.md 8.22）を呼んで `now` を持ち直し、その `now` で初期値を作る。予約状況を開いてから分が変わった後でも、初期値のまま送って `RULE_PAST` で断られないようにするため。応答が届くまでは欄を空にし「予約する」を押せなくする。応答の前に別の画面に移っていれば欄を入れない。失敗したら文を出し、それまでの `now` で初期値を作る（欄を直して送れるように）。機器の一覧は使わない（機器が削除されていれば送ったときに `NOT_FOUND_DEVICE` で分かる）。確保の画面にいる間に分が変わったときのずれは残る（断られたら文を見て直す）。採らなかった案：画面で経過時間を足す（コードが読みにくくなる。PRE-5）、開始を `now` の1分後にする（1分以上たてば同じことが起き、予約状況の空きの始まりとずれる）。
-- 送る値：`POST /api/reservations` に `role`・`student_id`・`device_id`・`start`・`end`。`start`・`end` は欄の値（`YYYY-MM-DDTHH:mm`）をそのまま送る。どちらかが空なら送らずに「開始時刻と終了時刻を入れてください」と出す。
-- 成功したら予約状況を出し、「予約しました」と出す（予約状況は出すときに取り直す。3.1）。
-- 「戻る」は予約状況を出す。
-- コードごとの動き：`INPUT_TIME`・`RULE_PAST`・`RULE_TIME_ORDER`・`RULE_LENGTH`・`RULE_COUNT`・`RULE_OVERLAP` は、この画面に文を出して欄を残す（直して送り直せる）。`RULE_PAST` は開始と終了のどちらかを示さない（台帳が区別しない。error-codes.md 3.6）。`NOT_FOUND_DEVICE` は予約状況を出して文を出す（機器の選択肢が読み直される）。
-
-### 3.6 予約なしの利用（RSV-17, RSV-20）
-
-- 項目：機器の名前、終了時刻（`type="datetime-local"`）、「使い始める」「戻る」ボタン。開始の欄は置かない（台帳が `nowMin` にする。api.md 8.27）。
-- 初期値（この画面を出すたび）：終了は `now` の60分後。
-- 送る値：`POST /api/walk-ins` に `role`・`student_id`・`device_id`・`end`。`end` が空なら送らずに「終了時刻を入れてください」と出す。
-- 成功したら予約状況を出し、「使い始めました。使い終わったら「自分の予約」から利用終了してください」と出す。
-- コードごとの動き：`INPUT_TIME`・`RULE_PAST`・`RULE_LENGTH`・`RULE_DEVICE_BUSY`・`RULE_OVERLAP` は、この画面に文を出す。`RULE_DEVICE_BUSY` の文には「自分の予約なら「自分の予約」から利用開始してください」を常に含める（自分の予約かどうかは画面ではわからない。応答に予約の持ち主はない）。`RULE_OVERLAP` は同じ機器の後の予約と重なるときで、終了時刻を早めれば通る（error-codes.md 3.6）。`NOT_FOUND_DEVICE` は 3.5 と同じ。
-
-### 3.7 自分の予約（RSV-7〜RSV-19）
-
-項目：「最新にする」ボタン、予約の一覧、時間帯の変更のフォーム（初めは `hidden`）。
-
-開いたとき（この画面を出すたび。利用者が要る。3.1）・「最新にする」を押したとき：`POST /api/my/reservations`（api.md 8.29）に `role`・`student_id` を送り、一覧を描き、`now` を持つ。時間帯の変更のフォームは隠す。
-
-一覧の描き方：
-
-- 1行は「機器の名前 時間帯 状態」と操作のボタン。機器の名前は `textContent`（SEC-1）。時間帯は日付付き（`11月20日 10:00–11:00`。終わりが別の日なら終わりにも日付）。状態は「予約済」「利用中」。
-- 予約がなければ「予約はありません」と出す。
-- **操作のボタンは `status` だけで決める。**
-
-| `status` | 出すボタン |
-| --- | --- |
-| `reserved` | 取消、時間帯の変更、利用開始 |
-| `in_use` | 時間帯の変更、利用終了 |
-
-- 利用開始は開始時刻より前でも出す。前倒しできるか（RSV-15 の重なりと長さ）は画面ではわからないので、台帳に任せる（RSV-24）。断られたら `RULE_BEGIN_OVERLAP`・`RULE_BEGIN_LENGTH` の文（「開始時刻になれば始められます」）が出る。
-- 猶予を過ぎた予約済は、開いたときの一覧には出ない（台帳が反映してから引く。api.md 8.29）。
-
-操作：
-
-| ボタン | 確かめ（2.7） | 送る API | 成功したときの文 |
-| --- | --- | --- | --- |
-| 取消 | 「この予約を取り消しますか？」 | `POST /api/reservations/{id}/cancel` | 取り消しました |
-| 利用開始 | なし | `POST /api/reservations/{id}/begin` | 利用を開始しました |
-| 利用終了 | 「利用を終了しますか？」 | `POST /api/reservations/{id}/finish` | 利用を終了しました |
-| 時間帯の変更 | なし | フォームを出す（下） | ― |
-
-本文はどれも `role`・`student_id` だけ。成功したら文を出し、一覧を取り直す。予約状況は、次にその画面を出したときに取り直される（3.1）。
-
-時間帯の変更のフォーム（RSV-9〜RSV-12）：
-
-- 一覧の下に1つだけ置く。「時間帯の変更」を押すと、その予約の機器の名前と、開始・終了の欄（`type="datetime-local"`）、「変更する」「やめる」ボタンを出す。欄の初期値はその予約の今の `start`・`end`。
-- **開始の欄を `disabled` にする場合**：`status` が `in_use`（RSV-10）、または `reserved` で `start <= now`（開始時刻を過ぎた猶予の中。RSV-11）。比べるのは 3.4 と同じく文字列どうし。欄の横に「開始時刻を過ぎているので、変えられるのは終了時刻だけです」と出す。
-- 送る値：`POST /api/reservations/{id}/change` に `role`・`student_id`・`start`・`end`。変えない側も今の値を送る（`disabled` の欄も値を読んで送る。api.md 8.32）。欄が空なら送らない（2.9）。
-- 成功したら「時間帯を変えました」と出し、フォームを隠して一覧を取り直す。両方とも変えずに決定しても成功する（台帳は何も書かない）。
-- 「やめる」はフォームを隠す。
-- 断られたら（`INPUT_TIME`・`RULE_START_PASSED`・`RULE_PAST`・`RULE_TIME_ORDER`・`RULE_LENGTH`・`RULE_OVERLAP`）、フォームを残して文を出す。`RULE_START_PASSED` は、画面を開いてから開始時刻を過ぎたときに届く。
-
-コードごとの動き（どの操作でも）：`NOT_FOUND_RESERVATION`・`STATE_NOT_RESERVED`・`STATE_NOT_ACTIVE`・`STATE_NOT_IN_USE` は、文を出し、フォームを隠して一覧を取り直す（2.8）。文は取り直した後も消さない（取り直しで `.message` を消さない）。
-
-## 4. 管理者の画面
-
-`admin.html` の画面（screens-and-api.md 3）ごとに、3 と同じ項目で書く。2 の共通の動きは繰り返さない。文は 5 の表から `messageFor(code, 'admin')` で引く（5 の頭）。
-
-### 4.1 全体
-
-- **上の帯。** 「機器」「予約の管理」「数値」「管理者」「共有された情報」の5つのボタンと「認証を解く」のボタン、認証している管理者の表示（「管理者：田中（tanaka）」。`display_name`（`login_id`））を置く。認証の画面では帯を隠す。
-- **管理者の変数。** `GET /api/admin/me`（api.md 8.6）か `POST /api/admin/login`（8.4）の応答の `{ id, login_id, display_name }` を `admin.js` のモジュールの変数に持つ。管理者の一覧で自分の行を見分けるのに `id` を使う（4.6）。認証の画面に移るときは `null` にする。
-- **3.1 の決まりをそのまま使う。** 画面を出すたびに取り直す（機器・予約の管理・数値・管理者）、移った先に文を出す順、時刻の表示（`11月20日 10:00`）。
-- **一覧の中の操作の行き先。** 一覧の行のボタンは、行の番号（`id`）をクロージャで持ち、パスに入れて送る。名前などの表示の値をパスや本文に使わない。
-- **認証を解く（ADM-2）。** 確かめずに `POST /api/admin/logout` に `{}` を送る（認証し直せば戻れるので、2.7 の取り消せない操作に当たらない）。成功、または `AUTH_REQUIRED`・`AUTH_REVOKED`（すでに解かれていた。api.md 8.7）なら、管理者の変数を `null` にして認証の画面を出し、「認証を解きました」と出す。この2つのコードは 2.4 の自動の遷移より先にここで受ける。
-
-### 4.2 認証（ADM-2）
-
-- 項目：ID（`type="text"`、`autocomplete="username"`）、パスワード（`type="password"`、`autocomplete="current-password"`）、「認証する」ボタン。
-- 送る値：`POST /api/admin/login` に `login_id`（欄の値の前後の空白を `trim()` で除いたもの。3.3 の学籍番号と同じ理由）・`password`（欄の値のまま）。どちらかが空なら送らない（2.9）。
-- 成功したら、応答を管理者の変数に入れ、パスワードの欄を空にし、機器の画面を出す。
-- 断られたら（`AUTH_ADMIN_FAILED`・`LIMIT_ATTEMPTS`）、この画面に文を出し、パスワードの欄を空にする。ID の欄は残す。`AUTH_ADMIN_FAILED` は ID とパスワードのどちらが違うかを示さない（台帳が区別しない。auth.md 8）。
-- ほかの画面で `AUTH_REQUIRED`・`AUTH_REVOKED` を受けて移ってきたとき（2.4）は、そのコードの文を出す。
-
-### 4.3 機器（MNG-1, MNG-2）
-
-項目：追加のフォーム（名前の欄 `type="text"`、`autocomplete="off"`、「追加する」ボタン、欄の横に「30文字まで」）、機器の一覧、名前の変更のフォーム（初めは `hidden`）。
-
-開いたとき（この画面を出すたび）：`GET /api/admin/devices`（api.md 8.18）を呼び、一覧を描く。名前の変更のフォームは隠す。
-
-一覧の描き方：1行は「名前」と「名前の変更」「削除」のボタン。名前は `textContent`（SEC-1）。機器がなければ「機器がありません」と出す。
-
-操作：
-
-| ボタン | 確かめ（2.7） | 送る API と本文 | 成功したときの文 |
-| --- | --- | --- | --- |
-| 追加する | なし | `POST /api/admin/devices` に `{ name }`（欄の値のまま。前後の空白は台帳が除く） | 「〇〇」を追加しました（〇〇は応答の `name`） |
-| 名前の変更 | なし | フォームを出す（下） | ― |
-| 削除 | 「「〇〇」を削除しますか？ この機器の予約済の予約はすべて取り消されます。」 | `POST /api/admin/devices/{id}/delete` に `{}` | 「〇〇」を削除しました |
-
-- 追加が成功したら、名前の欄を空にして一覧を取り直す。削除が成功したら一覧を取り直す。
-- 名前の欄に `maxlength` は付けない（3.3 と同じく、`maxlength` は UTF-16 の単位で数え、台帳のコードポイントの数え方と食い違う。rules.md 6.6）。上限は欄の横の文で示す。
-- 削除の確かめの文に件数は入れない（2.7）。予約済が取り消されること（MNG-2）は、件数によらず起きるので示す。
-
-名前の変更のフォーム（MNG-1）：
-
-- 一覧の下に1つだけ置く（3.7 の時間帯の変更のフォームと同じ形）。「名前の変更」を押すと、その機器の今の名前を初期値にした名前の欄と、「変更する」「やめる」ボタンを出す。
-- 送る値：`POST /api/admin/devices/{id}/rename` に `{ name }`。欄が空なら送らない。
-- 成功したら「名前を変えました」と出し、フォームを隠して一覧を取り直す。同じ名前のまま決定しても成功する（台帳は何も書かない。api.md 8.20）。
-- 「やめる」はフォームを隠す。
-
-コードごとの動き：`INPUT_DEVICE_NAME`・`RULE_DEVICE_NAME_DUPLICATE` は、文を出して欄を残す。`RULE_DEVICE_IN_USE` は文を出す（一覧は変わっていないので取り直さない）。`NOT_FOUND_DEVICE` は、文を出し、フォームを隠して一覧を取り直す（2.8）。
-
-### 4.4 予約の管理（MNG-3）
-
-項目：機器の選択（`<select>`）、「最新にする」ボタン、予約の一覧。
-
-開いたとき（この画面を出すたび）：
-
-1. `GET /api/admin/devices`（api.md 8.18）を呼び、選択肢を作り直す。機器が1つもなければ「機器がありません」と出し、2 に進まない。選んでいた機器が選択肢にあればそれを、なければ最初の機器を選ぶ（3.4 と同じ）。
-2. `GET /api/admin/devices/{id}/reservations`（api.md 8.37）を呼び、一覧を描く。
-
-機器を変えたとき、「最新にする」を押したときは 2 だけを行う。
-
-一覧の描き方：
-
-- 1行は「時間帯 状態 生徒か教員か 学籍番号 名前」と操作のボタン。例：`11月20日 10:00–11:00 予約済 生徒 12345678 山田`。時間帯は 3.7 と同じく日付付き。状態は「予約済」「利用中」、`role` は「生徒」「教員」。学籍番号と名前は `textContent`（SEC-1）。学籍番号は MNG-3 により出す（VIW-2 は管理者の画面には当てはまらない。api.md 8.37）。
-- 予約がなければ「予約済・利用中の予約はありません」と出す。
-- **操作のボタンは `status` だけで決める。** `reserved` には「取消」、`in_use` には「終了」。
-
-操作：
-
-| ボタン | 確かめ（2.7） | 送る API | 成功したときの文 |
-| --- | --- | --- | --- |
-| 取消 | 「この予約を取り消しますか？」 | `POST /api/admin/reservations/{id}/cancel` | 取り消しました |
-| 終了 | 「この利用を終了させますか？」 | `POST /api/admin/reservations/{id}/finish` | 利用を終了させました |
-
-本文はどれも `{}`。成功したら文を出し、一覧を取り直す（2 だけ）。
-
-コードごとの動き：`NOT_FOUND_RESERVATION`・`STATE_NOT_RESERVED`・`STATE_NOT_IN_USE` は、文を出して一覧を取り直す（2.8。2 だけ）。`NOT_FOUND_DEVICE` は、文を出して開いたときの 1 からやり直す（機器の選択肢を読み直す）。
-
-### 4.5 数値（RSV-25, RSV-26）
-
-項目：3つの数値の行と、説明の文。1行は、名前・欄（`type="number"`、`min="1"`、`step="1"`）・単位・「保存」ボタン。
-
-| 名前 | `key`（api.md 8.41） | 単位 |
-| --- | --- | --- |
-| 1人が同時に確保できる予約の件数の上限 | `max_count` | 件 |
-| 利用開始の猶予 | `grace_minutes` | 分 |
-| 1件の予約の長さの上限 | `max_length_minutes` | 分 |
-
-- 説明の文（HTML に書く）：「変更は今から有効です。確保済みの予約は取り消されません。猶予は、それぞれの予約の開始時刻の時点の値が使われます。」（RSV-25, RSV-26）。管理者が変更の影響を読み違えないように置く。
-- 開いたとき（この画面を出すたび）：`GET /api/admin/settings`（api.md 8.41）を呼び、3つの欄に入れる。
-- 「保存」：その行の欄の値だけを送る（1回に1つ。api.md 8.42）。`POST /api/admin/settings` に `{ key, value: Number(欄の値) }`。欄が空、または `Number.isFinite` でないなら送らない（2.9。「〇〇を数で入れてください」）。小数・0 などは送り、台帳の `INPUT_SETTING_VALUE` に任せる。
-- 成功したら「保存しました」と出し、応答の3つの値で3つの欄をすべて入れ直す（取り直さない。api.md 8.42）。同じ値のまま保存しても成功する。
-- 断られたら（`INPUT_SETTING_VALUE`）、文を出して欄を残す。
-
-### 4.6 管理者のアカウント（ADM-2）
-
-項目：管理者の一覧、作成のフォーム、パスワードの設定し直しのフォーム（初めは `hidden`）、パスワードの案内の文。
-
-- パスワードの案内の文（HTML に書く。auth.md 5）：「パスワードは15〜128文字の半角の英数字と記号です。人が考えた値は推測されやすいので、パスワード管理のアプリなどでランダムに作った値を使ってください。」
-
-開いたとき（この画面を出すたび）：`GET /api/admin/admins`（api.md 8.44）を呼び、一覧を描く。設定し直しのフォームは隠す。
-
-一覧の描き方：
-
-- 1行は「名前（ID）」と操作のボタン。名前と ID は `textContent`（SEC-1）。
-- 自分の行（`id` が管理者の変数の `id` と同じ）には「（自分）」を付け、「パスワードの設定し直し」を出さない（自分のパスワードは設定し直せない。api.md 8.46）。「削除」は出す（ADM-2）。
-- ほかの行には「パスワードの設定し直し」「削除」を出す。
-
-作成のフォーム：
-
-| 項目 | 欄 | 送る値 |
-| --- | --- | --- |
-| ID | `type="text"`、`autocomplete="off"` | `login_id`：欄の値の前後の空白を `trim()` で除いた文字列（4.2 と同じ） |
-| 名前 | `type="text"`、`autocomplete="off"` | `display_name`：欄の値のまま |
-| パスワード | `type="password"`、`autocomplete="new-password"` | `password`：欄の値のまま |
-| 作成する | ボタン | ― |
-
-- `POST /api/admin/admins`（api.md 8.45）。どれかの欄が空なら送らない（2.9）。
-- 成功したら「〇〇を作成しました。ID は △△ です」と出す（〇〇は応答の `display_name`、△△は応答の `login_id`。全角・大文字で入れても、そろえた値で認証することを示す。api.md 8.1）。3つの欄を空にして一覧を取り直す。
-- 作った管理者のパスワードは、作った人がその管理者に画面の外で伝える。画面はパスワードを表示しない。
-
-操作：
-
-| ボタン | 確かめ（2.7） | 送る API と本文 | 成功したとき |
-| --- | --- | --- | --- |
-| パスワードの設定し直し | なし | フォームを出す（下） | ― |
-| 削除（ほかの管理者） | 「〇〇（△△）を削除しますか？」 | `POST /api/admin/admins/{id}/delete` に `{}` | 「〇〇を削除しました」と出し、一覧を取り直す |
-| 削除（自分） | 「自分のアカウントを削除しますか？ 削除すると、この画面の認証も解けます。」 | 同上 | 管理者の変数を `null` にして認証の画面を出し、「自分のアカウントを削除しました」と出す（api.md 8.47。応答で Cookie は消える） |
-
-パスワードの設定し直しのフォーム（ADM-2）：
-
-- 一覧の下に1つだけ置く。「パスワードの設定し直し」を押すと、対象の「名前（ID）」と、新しいパスワードの欄（`type="password"`、`autocomplete="new-password"`）、「設定する」「やめる」ボタンを出す。欄は空で出す。
-- 送る値：`POST /api/admin/admins/{id}/reset-password` に `{ password }`（api.md 8.46）。欄が空なら送らない。
-- 成功したら「〇〇のパスワードを設定し直しました。〇〇の認証はすべての端末で解けました」と出し、欄を空にしてフォームを隠し、一覧を取り直す（ADM-2。対象の証明は `AUTH_REVOKED` になる）。
-- 「やめる」は欄を空にしてフォームを隠す。
-
-コードごとの動き：
-
-- `INPUT_LOGIN_ID`・`INPUT_NAME`・`INPUT_PASSWORD`・`RULE_ADMIN_ID_DUPLICATE` は、文を出して欄を残す。パスワードの欄も残す（直すのは ID や名前のことが多い。4.2 の認証で空にするのは、違うパスワードを打ち直させるため）。
-- `RULE_ADMIN_LAST` は文を出す（一覧は変わっていないので取り直さない）。
-- `RULE_ADMIN_SELF_RESET` は、自分の行にボタンを出さないのでふつうは届かない。届いたら文を出す（error-codes.md 3.6）。
-- `NOT_FOUND_ADMIN` は、文を出し、フォームを隠して一覧を取り直す（2.8）。
-- 断られたときも成功したときも、ほかの管理者の削除やパスワードの設定し直しで自分の認証は解けない。自分が別の管理者に削除・設定し直しをされていれば、次の要求で `AUTH_REVOKED` を受けて認証の画面に移る（2.4）。
-
-### 4.7 共有された情報（ADM-3）
-
-項目：説明の文、「設定・変更する」ボタン、QR コードの場所（`<img>`。初めは `hidden`）、URL の文字の場所（初めは `hidden`）。
-
-- 説明の文（HTML に書く）：「押すと新しい値を作り、QR コードを表示します。今までの QR コードは使えなくなり、それで利用を始めた端末もすべて止まります。確保済みの予約は変わりません。QR コードはここで1回だけ表示されます。」（ADM-3、auth.md 2）
-- 開いたとき：API を呼ばない（今の値を取り出す API はない。SEC-4）。前に作った QR コードが表示されていれば、そのまま残す（下）。
-- 「設定・変更する」：確かめ「共有された情報を変更しますか？ 今までの QR コードは使えなくなります。」（2.7）。`POST /api/admin/shared-info` に `{}`（api.md 8.9）。最初の設定でも同じ文で確かめる（画面は未設定かどうかを知らない）。
-- 成功したら：
-  1. URL を `location.origin + '/#k=' + 応答の value` で作る（auth.md 2。利用者の画面は `index.html` で `/` から配る）。
-  2. QR コードを描く：`qrcode(0, 'M')` で作り（型番は自動、誤り訂正は M）、`addData(URL)`、`make()` の後、`createDataURL(8, 4)`（1つの升を8ピクセル、余白4升）の値を `<img>` の `src` に入れる。`createImgTag`・`createSvgTag` は HTML の文字列を返すので使わない（2.8 の `innerHTML` を使わない決まり）。
-  3. URL の文字を `textContent` で出す。カメラのない PC で開くとき（auth.md 2 の制約）と、手元の `wrangler dev` で手で確かめるとき（携帯から `localhost` は開けない）に、URL を写して開けるようにするため。
-  4. 「設定しました。この QR コードを印刷するか、画像を保存してください。ページを閉じたり読み込み直したりすると、もう表示できません。」と出す。
-- QR コードと URL は、ほかの画面に移っても消さない（`hidden` で隠すだけ）。ページを閉じる・読み込み直すと消える（値は `admin.js` の変数と `<img>` にだけある。auth.md 2 の「画面を閉じると、値はもうどこからも取り出せない」）。
-- 断られたときは、前に表示していた QR コードを消さない（台帳は何も変えていないので、まだ使える）。コードは共通のもの（`AUTH_ORIGIN`・`AUTH_*`・`INPUT_BODY`）だけ。
-- 応答が届かなかったとき（`code: null`）は、台帳では変わっている可能性があり、前の QR コードはもう使えないかもしれない。汎用の文を出し、前の QR コードは消す（古い値を正しいものとして掲示させないため。ADM-3「わからなくなったら設定し直す」）。
-
-## 5. 文の一覧
-
-`messages.js` の表の元。コード1つに文は1つで、利用者の画面と管理者の画面で共有する（2.2）。どちらの画面で出ても通じる文にする。汎用の文は 2.2。ここにないコード（`AUTH_ORIGIN` など、ふつうの操作では届かないもの）は汎用の文になる。
-
-**画面の別。** `messageFor(code, screen)` の `screen` は `'user'`（既定）か `'admin'`。`'admin'` のときは先に 5.3 の管理者の画面の置き換えの表を引き、なければ共通の表（5.1・5.3）を引く。置き換えるのは `AUTH_REQUIRED`・`AUTH_REVOKED` の2つだけ（利用者は QR コードを読み直し、管理者は認証し直すので、案内が違う）。`user.js` は `messageFor(code)`、`admin.js` は `messageFor(code, 'admin')` を呼ぶ。
-
-### 5.1 コードの文（利用者の画面が受けるもの）
-
-| コード | 文 |
-| --- | --- |
-| `INPUT_BODY` | 画面が古い可能性があります。再読み込みしてください。（`NOT_FOUND_API` と同じ。画面と台帳の版が食い違ったときに起きる。api.md 5） |
-| `INPUT_ROLE` | 生徒か教員かを選んでください。 |
-| `INPUT_STUDENT_ID` | 学籍番号の形が正しくありません。生徒は8桁の数字、教員は英数字と「. _ -」で64文字以内です。 |
-| `INPUT_NAME` | 名前は1〜30文字で入れてください。改行は使えません。 |
-| `INPUT_COHORT` | 期生は1以上の整数で入れてください。 |
-| `INPUT_TIME` | 時刻の形が正しくありません。 |
-| `INPUT_DATE` | 日付の形が正しくありません。 |
-| `AUTH_REQUIRED` | QR コードを読んでください。（管理者の画面では 5.3 の置き換え） |
-| `AUTH_REVOKED` | QR コードが新しくなりました。読み直してください。（同上） |
-| `AUTH_SHARED_INFO_UNSET` | まだ利用を始められません。管理者に確かめてください。 |
-| `AUTH_SHARED_INFO_WRONG` | QR コードが古いか、正しくありません。掲示されている QR コードを読み直してください。 |
-| `LIMIT_ATTEMPTS` | 失敗が続いたため、しばらく受け付けません。10分ほどおいてから試してください。 |
-| `NOT_FOUND_USER` | 登録されていません。初めて使うときは「初めて使う人は登録」から登録してください。 |
-| `RULE_USER_DUPLICATE` | この学籍番号はすでに登録されています。ログインしてください。 |
-| `NOT_FOUND_DEVICE` | この機器は見つかりません。削除された可能性があります。 |
-| `NOT_FOUND_RESERVATION` | この予約は見つかりません。 |
-| `STATE_NOT_RESERVED` | この予約は、もう予約済ではありません。 |
-| `STATE_NOT_ACTIVE` | この予約は、もう予約済でも利用中でもありません。 |
-| `STATE_NOT_IN_USE` | この予約は利用中ではありません。すでに終了している可能性があります。 |
-| `RULE_PAST` | 開始時刻は今以降、終了時刻は今より後にしてください。 |
-| `RULE_START_PASSED` | 開始時刻を過ぎているので、変えられるのは終了時刻だけです。 |
-| `RULE_TIME_ORDER` | 終了時刻は開始時刻より後にしてください。 |
-| `RULE_LENGTH` | 1回の予約の長さの上限を超えています。 |
-| `RULE_COUNT` | 予約できる件数の上限に達しています。今の予約を使い終えるか取り消してから予約してください。 |
-| `RULE_OVERLAP` | ほかの予約と時間帯が重なっています。時刻を変えてください。 |
-| `RULE_BEGIN_LENGTH` | 今から始めると長さの上限を超えます。開始時刻になれば始められます。 |
-| `RULE_BEGIN_OVERLAP` | 開始時刻までの間にほかの予約があります。開始時刻になれば始められます。 |
-| `RULE_DEVICE_BUSY` | この機器は今使えません。自分の予約なら「自分の予約」から利用開始してください。 |
-
-- `AUTH_REQUIRED`・`AUTH_REVOKED` は管理者の画面でも受けるが、案内が違う（QR コードではなく認証し直す）。5 の頭の画面の別で出し分ける。
-- 上限の値（件数・長さ）は文に入れない。利用者の画面は数値の API（管理者の API）を呼べない。
-- 管理者の画面も、`INPUT_NAME`（管理者の名前）・`LIMIT_ATTEMPTS`（認証）・`NOT_FOUND_DEVICE`・`NOT_FOUND_RESERVATION`・`STATE_NOT_RESERVED`・`STATE_NOT_IN_USE`・`INPUT_BODY` をこの表の文で出す。
-
-### 5.2 画面が出す文（コードによらないもの）
-
-| 場合 | 文 |
-| --- | --- |
-| 空の欄（2.9） | 〇〇を入れてください。（〇〇は欄の名前。生徒か教員かは「生徒か教員かを選んでください。」、日は「日を選んでください。」） |
-| 期生が数でない | 期生は数で入れてください。 |
-| 機器がない（3.4） | 機器がありません。 |
-| 予約状況に何もない（3.4） | この日の予約はありません。 |
-| 自分の予約がない（3.7） | 予約はありません。 |
-| ログイン・登録の成功 | 〇〇として操作します。（〇〇は名前） |
-| 名前・期生の変更の成功 | 名前・期生を変えました。 |
-| 確保の成功 | 予約しました。 |
-| 予約なしの利用の成功 | 使い始めました。使い終わったら「自分の予約」から利用終了してください。 |
-| 取消・利用開始・利用終了・時間帯の変更の成功 | 取り消しました。／利用を開始しました。／利用を終了しました。／時間帯を変えました。 |
-| 確かめ（2.7） | この予約を取り消しますか？／利用を終了しますか？ |
-
-### 5.3 コードの文（管理者の画面が受けるもの）
-
-管理者の画面の置き換え（`screen` が `'admin'` のときだけ）：
-
-| コード | 文 |
-| --- | --- |
-| `AUTH_REQUIRED` | 認証してください。 |
-| `AUTH_REVOKED` | 認証が解けました。パスワードが設定し直されたか、アカウントが削除された可能性があります。 |
-
-管理者の画面だけが受けるコード（共通の表に足す）：
-
-| コード | 文 |
-| --- | --- |
-| `AUTH_ADMIN_FAILED` | ID かパスワードが違います。 |
-| `INPUT_LOGIN_ID` | ID は3〜32文字の半角の英小文字・数字・「-」「_」で、先頭は英字にしてください。 |
-| `INPUT_PASSWORD` | パスワードは15〜128文字の半角の英数字と記号で入れてください。空白は使えません。 |
-| `INPUT_DEVICE_NAME` | 機器の名前は1〜30文字で入れてください。改行は使えません。 |
-| `INPUT_SETTING_VALUE` | 1以上の整数で入れてください。 |
-| `NOT_FOUND_ADMIN` | この管理者は見つかりません。削除された可能性があります。 |
-| `RULE_ADMIN_ID_DUPLICATE` | この ID は使われています。削除した管理者の ID も使えません。 |
-| `RULE_ADMIN_SELF_RESET` | 自分のパスワードは設定し直せません。ほかの管理者に頼むか、保守用の手順で設定し直してください。 |
-| `RULE_ADMIN_LAST` | 最後の1人の管理者は削除できません。 |
-| `RULE_DEVICE_NAME_DUPLICATE` | 同じ名前の機器があります。 |
-| `RULE_DEVICE_IN_USE` | 利用中の予約があるため削除できません。予約の管理で利用を終了させてから削除してください。 |
-
-- `AUTH_ADMIN_FAILED` は、ID とパスワードのどちらが違うかを示さない（auth.md 8）。
-- `AUTH_REVOKED` の文は、その端末で認証を解いた後に古い画面から操作したときにも出るが、そのときは「認証を解く」の側で受けて「認証を解きました」を出す（4.1）。
-- `RULE_DEVICE_IN_USE` は、MNG-4 の手順（管理者による終了の後に削除）を案内する。
-
-### 5.4 管理者の画面が出す文（コードによらないもの）
-
-| 場合 | 文 |
-| --- | --- |
-| 空の欄（2.9） | 〇〇を入れてください。（〇〇は欄の名前） |
-| 数値が数でない（4.5） | 〇〇を数で入れてください。 |
-| 機器がない（4.3・4.4） | 機器がありません。 |
-| 予約の管理に何もない（4.4） | 予約済・利用中の予約はありません。 |
-| 認証を解いた（4.1） | 認証を解きました。 |
-| 機器の追加・名前の変更・削除の成功 | 「〇〇」を追加しました。／名前を変えました。／「〇〇」を削除しました。 |
-| 管理者による取消・終了の成功 | 取り消しました。／利用を終了させました。 |
-| 数値の保存の成功 | 保存しました。 |
-| 管理者の作成の成功 | 〇〇を作成しました。ID は △△ です。 |
-| パスワードの設定し直しの成功 | 〇〇のパスワードを設定し直しました。〇〇の認証はすべての端末で解けました。 |
-| 管理者の削除の成功 | 〇〇を削除しました。／自分のアカウントを削除しました。 |
-| 共有された情報の設定の成功 | 設定しました。この QR コードを印刷するか、画像を保存してください。ページを閉じたり読み込み直したりすると、もう表示できません。 |
-| 確かめ（2.7） | 「〇〇」を削除しますか？ この機器の予約済の予約はすべて取り消されます。／この予約を取り消しますか？／この利用を終了させますか？／〇〇（△△）を削除しますか？／自分のアカウントを削除しますか？ 削除すると、この画面の認証も解けます。／共有された情報を変更しますか？ 今までの QR コードは使えなくなります。 |
-
-- 〇〇・△△に入る名前と ID は応答の値で、文全体を `textContent` で入れる（SEC-1）。
-
-## 6. 手で確かめる手順
-
-画面の動き、対応環境（NFR-1）、性能（NFR-2）は自動テストにせず、ここの手順で手で確かめる（testing-and-deploy.md 1）。ルールの判定そのものは自動テストで確かめているので、ここでは画面がコードを受けて正しく文を出し、画面を移り、取り直すことを見る。作り込まない方針に合わせ、1つの機能につき代表的な操作だけを並べる。
-
-### 6.1 準備
-
-- 手元の `wrangler dev`（`http://localhost:8787`）で行う。台帳は手元に作られ、本番のデータには触れない（testing-and-deploy.md 5）。
-- `MAINT_KEY` は `.dev.vars` に `MAINT_KEY=値` で置く（Git の対象外。値は api.md 6.2 の 1 の手順で作る）。
-- ブラウザの窓を3つ使い、Cookie を分ける：**管理者**（PC の Chrome の通常の窓）、**利用者A**（シークレットの窓）、**利用者B**（Edge、または Chrome の別のプロフィール）。
-- 時刻で変わること（猶予切れ、終了時刻での終了）は、数値の画面で値を小さくしてから実際に待つ。画面では時計を差し替えられないため。
-- いつ通すか：実装の段階（progress.md「進め方」3）では、その機能に当たる 6.2 の段だけを通す。結合テスト（同 4）では 6.2 をすべて通す。6.3・6.4 はデプロイの後に本番で行う。
-- 期待どおりでなかったら、その段の番号と、出た文・画面を控える。設計との食い違いなら設計文書を先に直す（progress.md「進め方」3）。
-
-#### 6.1.1 結合テストの進め方（2026-11-20 に開発者が決定）
-
-- **範囲。** 手元の `wrangler dev` で 6.2 の段 1〜9 を上から通しで1回行う。6.3（NFR-1）・6.4（NFR-2）、記録の確認（LOG-6。基盤の管理画面）、長い休みの後にたまった自動の変化を反映する重さ（NFR-5。progress.md「保留していること」）は、デプロイの後に本番で行う。
-- **機能ごとの手での確認を兼ねる。** 機能ごとの実装で済ませていない段も、結合テストで通すことで代える（同じ段を通すため）。
-- **空の台帳から始める。** 段 1 で最初の管理者を作るので、始める前に `.wrangler/state` を消す（手元のデータが消えるので、消す前に開発者が了承する）。
-- **分担。** Claude は、準備（`.wrangler/state` の削除、`.dev.vars` の `MAINT_KEY` の確認）、段 1 の PowerShell の手順、段 9 の `innerHTML` の検索を行う。ブラウザの3つの窓の操作は開発者が行う（Claude のブラウザの区画はタブどうしで Cookie を分けられない）。
-- **操作の説明。** Claude は、段ごとに（長い段は数行ごとに）、開発者がどの窓で何を入れ、何を押し、どこを見ればよいかを、表の行より具体的に（入れる値・押すボタンの名前・待つ時間）説明してから開発者に操作してもらう。開発者の報告を期待する結果と照らし、次の操作を説明する。
-- **食い違いが出たとき。** 段と行の番号、出た文・画面を控える。画面だけの不具合はその場で直して `npm test` を通し、その段を通し直す。設計・要件の変更が要るものは直さずに progress.md「次の作業」に足す。
-- **結果の控え。** `docs/test-records/` に、日付ごとの Markdown（例：`2026-11-21-integration.md`）で置き、コミットする。段ごとの合否と、食い違い（段・行・出た文・直したもの）を書く。名前などはテスト用の値だけを使い、個人情報を入れない。
-
-### 6.2 手順の一覧
-
-上から順に通す（progress.md「機能を縦に切る順」。前の段の結果を後の段で使う）。「文」は 5 の表の文。
-
-**段 1 保守用の API（ADM-2。api.md 6.2）**
-
-| 操作 | 期待する結果 |
-| --- | --- |
-| api.md 6.2 の 3〜5 を、URL を `http://localhost:8787` にして行い、管理者 `admin1` を作る | `"ok":true` と `id`・`login_id`・`display_name` が返る |
-| 同じ ID でもう1度作る | `RULE_ADMIN_ID_DUPLICATE` |
-| 鍵を1文字変えて呼ぶ | `AUTH_MAINT_KEY_INVALID` |
-| `.dev.vars` の `MAINT_KEY` を消して `wrangler dev` を起動し直し、呼ぶ。終わったら戻す | `AUTH_MAINT_DISABLED` |
-| 2人目の管理者 `admin2` を作る（段 8 で使う） | 成功 |
-
-**段 2 管理者の認証（ADM-2。4.2）**
-
-| 操作 | 期待する結果 |
-| --- | --- |
-| 管理者の窓で `/admin.html` を開く | 認証の画面。上の帯は出ない |
-| 違うパスワードで認証する | 「ID かパスワードが違います」。パスワードの欄が空になり、ID の欄は残る |
-| 正しいパスワードで認証する | 機器の画面。帯に「管理者：名前（admin1）」 |
-| ページを読み込み直す | 認証の画面を通らずに機器の画面が出る（Cookie が残る） |
-| 「認証を解く」を押し、もう1度認証する | 「認証を解きました」が出て認証の画面に移る。認証し直せる |
-
-**段 3 共有された情報（ADM-3。4.7）**
-
-| 操作 | 期待する結果 |
-| --- | --- |
-| 「設定・変更する」を押し、確かめで「キャンセル」 | 何も起きない |
-| もう1度押して「OK」 | QR コードと URL（`http://localhost:8787/#k=…`）、「設定しました…」の文が出る |
-| 機器の画面に移って戻る | QR コードと URL が残っている |
-
-**段 4 利用の開始（USR-2, ADM-3。3.2）**
-
-| 操作 | 期待する結果 |
-| --- | --- |
-| 利用者Aの窓で `/` を開く（`#k=` なし） | 利用の開始の画面に「QR コードを読んでください」。帯は出ない |
-| 段 3 の URL を利用者Aの窓で開く | 予約状況の画面。アドレス欄から `#k=…` が消えている |
-| 利用者Aの窓で読み込み直す | 予約状況の画面（Cookie が残る） |
-| 段 3 の URL の値を1文字変えて利用者Bの窓で開く。開く前に、DevTools で `__Host-dxp_user` の Cookie がないことを確かめる（あれば消す） | 「QR コードが古いか、正しくありません…」 |
-| 段 3 の URL を利用者Bの窓で開く | 予約状況の画面 |
-
-共有された情報の変更で端末が止まること（`AUTH_REVOKED`）は、予約が残ることと合わせて段 8 で確かめる。
-
-- 有効な利用者の Cookie を持つ窓では、値が違っても成功して予約状況の画面が出る（api.md 8.11。掲示物を読み直しても止めないため）。シークレットの窓どうしは Cookie を共有するので、利用者Aをシークレットの窓にしたら、利用者Bは別のブラウザか別のプロフィールにする（6.1）。2026-11-20 の段 4 の確認で、Bの窓に Cookie が残っていて値を変えた URL でも成功したので足した。
-
-**段 5 ログイン・登録・名前と期生の変更（USR-3〜USR-7。3.3）**
-
-| 操作 | 期待する結果 |
-| --- | --- |
-| 利用者Aで「自分の予約」を押す | ログインの画面に移る（まだログインしていない） |
-| 何も選ばずに「ログイン」 | 「生徒か教員かを選んでください」。送らない |
-| 生徒、学籍番号 `12345678` で「ログイン」 | 「登録されていません…」（USR-3。まだ登録していない） |
-| 「初めて使う人は登録」 | 登録の画面に移り、生徒と `12345678` が写っている |
-| 学籍番号を `１２３４５６７` （7桁）にし、名前、期生 12 で「登録」 | 「学籍番号の形が正しくありません…」 |
-| 学籍番号を全角の `１２３４５６７８` にして「登録」 | 自分の予約の画面に移り「〇〇として操作します」。帯に「名前（12期・生徒）」。帯の「ログイン」を押すと学籍番号の欄が半角の `12345678` になっている（USR-4） |
-| 登録の画面に移り、同じ学籍番号・違う名前で「登録」 | 「この学籍番号はすでに登録されています…」。帯の名前は変わらない（USR-3） |
-| 帯の「名前・期生の変更」 | 名前・期生の欄に今の値が入っている。生徒か教員か・学籍番号の欄はない |
-| 名前を変えて「変更する」 | 「名前・期生を変えました」。帯の名前が変わる（USR-7） |
-| 期生だけ 13 に変えて「変更する」 | 帯が「名前（13期・生徒）」になる |
-| 登録の画面で教員を選ぶ | 期生の欄が隠れる |
-| 利用者Bで、教員・学籍番号 `T-Suzuki`・名前で登録する | 帯に「名前（教員）」 |
-| 利用者Bで、帯の「ログイン」から生徒・`12345678` でログインする | 帯がAの名前（13期・生徒）になる（USR-3 の切り替え）。名前・期生の変更の欄にAの値が入っている |
-| 利用者Bで、教員・`t-suzuki` でログインし直す | 帯が「名前（教員）」に戻る。名前・期生の変更の画面に期生の欄がない |
-
-**段 6 機器（MNG-1, MNG-2。4.3, 3.4）**
-
-| 操作 | 期待する結果 |
-| --- | --- |
-| 管理者で「3Dプリンタ1」「PC1」を追加する | それぞれ「「〇〇」を追加しました」。名前の欄が空になり一覧に並ぶ |
-| 同じ名前「PC1」を追加する | 「同じ名前の機器があります」。欄は残る |
-| 31文字の名前を追加する | 「機器の名前は1〜30文字で…」 |
-| 「PC1」を「PC-1」に変える | 「名前を変えました」。一覧が変わる |
-| 利用者Aで予約状況を出す | 選択肢に2つの機器があり、今日の日が入っている |
-| 管理者で「削除用」を追加し、利用者Aで「削除用」に予約を1件確保してから、管理者で「削除用」を削除する（確かめの文を確かめて OK） | 確かめの文に「予約済の予約はすべて取り消されます」。「「削除用」を削除しました」。利用者Aの自分の予約からその予約が消え、予約状況の選択肢からも消える |
-
-**段 7 予約の操作（RSV-2〜RSV-20, VIW-1〜VIW-3。3.4〜3.7）**
-
-数値の画面で、件数の上限を 2 にしておく（段 8 の数値の画面を先に使う）。猶予は既定のまま、無断不使用の行の前に 1 分に下げる。
-
-| 操作 | 期待する結果 |
-| --- | --- |
-| 利用者Aで「3Dプリンタ1」を選び「予約する」。初期値のまま確保する | 開始が今、終了がその60分後で入っている。予約状況に戻り「予約しました」。一覧に「時間帯 予約済 名前（12期）」。その後ろに空きの行がある（今より前には空きを出さない） |
-| 開始を1時間前にして確保する | 「開始時刻は今以降…」。欄が残る |
-| 終了を開始より前にして確保する | 「終了時刻は開始時刻より後に…」 |
-| 1件目と重なる時間帯で確保する | 「ほかの予約と時間帯が重なっています…」 |
-| 1件目の直後（1件目の終了時刻から）に確保する | 成功（TIM-2） |
-| 3件目を確保する | 「予約できる件数の上限に達しています…」 |
-| 利用者Bで同じ機器・同じ日の予約状況を見る | Aの予約に名前と期生が出て、学籍番号はどこにも出ない（VIW-2） |
-| 利用者Bで「3Dプリンタ1」の「予約なしで使い始める」 | Aの予約済の時間帯のうちなら「この機器は今使えません…」（RSV-20） |
-| 利用者Bで「PC-1」の「予約なしで使い始める」、終了は初期値 | 「使い始めました…」。予約状況に「利用中」。Bの自分の予約に「利用中」の行があり「時間帯の変更」「利用終了」が出る |
-| 利用者Aの自分の予約 | 2件が開始時刻の順に並ぶ。予約済の行に「取消」「時間帯の変更」「利用開始」 |
-| 2件目の「時間帯の変更」。開始・終了を後ろにずらして変更する | 「時間帯を変えました」。フォームが隠れ、一覧が変わる |
-| 1件目（開始時刻を過ぎている）の「時間帯の変更」 | 開始の欄が止まり「開始時刻を過ぎているので…」。終了だけ変えて変更できる（RSV-11） |
-| 2件目（開始時刻より前）の「利用開始」 | 1件目と重なるので「開始時刻までの間にほかの予約があります…」（RSV-15） |
-| 1件目の「利用開始」 | 「利用を開始しました」。状態が「利用中」になり、ボタンが「時間帯の変更」「利用終了」に変わる |
-| 1件目の「利用終了」（確かめで OK） | 「利用を終了しました」。自分の予約から消え、予約状況に「終了」で残る |
-| 利用者Aの窓でもう1つタブを開き、同じ利用者を入力して自分の予約を出しておく。元のタブで2件目の「取消」（確かめで OK） | 「取り消しました」。自分の予約と予約状況から消える |
-| もう1つのタブ（取消の前の一覧のまま）で、同じ2件目の「取消」 | 「この予約は、もう予約済ではありません」。一覧が取り直される（2.8） |
-| 数値の画面で猶予を 1 分にする。利用者Aで2分後に始まる予約を確保し、始めずに4分待って自分の予約と予約状況を開く。終わったら猶予を戻す | どちらからも消えている（無断不使用。RSV-21） |
-| 利用者Bの予約なしの利用の終了時刻を数分後に変え、過ぎるまで待って予約状況を開く | 「終了」で出る（RSV-22） |
-
-**段 8 管理者側の残り（MNG-3, MNG-4, RSV-25, RSV-26, ADM-2, ADM-3。4.4〜4.7）**
-
-| 操作 | 期待する結果 |
-| --- | --- |
-| 準備：利用者Aで「3Dプリンタ1」に予約を2件確保する。利用者Bで「PC-1」の予約なしの利用を始める | ― |
-| 予約の管理で「3Dプリンタ1」を選ぶ | 予約済だけが、生徒か教員か・学籍番号・名前付きで並ぶ（MNG-3）。終了・取消のものは出ない |
-| 1件目の「取消」（確かめで OK） | 「取り消しました」。利用者Aの自分の予約から消える。2件目は段の最後で使うので残す |
-| 機器の画面で「PC-1」を削除する | 「利用中の予約があるため削除できません…」 |
-| 予約の管理で「PC-1」の利用中の行の「終了」（確かめで OK） | 「利用を終了させました」。利用者の予約状況に「管理者による終了」で出る |
-| 機器の画面で「PC-1」を削除する | 成功（MNG-4） |
-| 数値の画面を開き、猶予を 0 にして保存 | 「1以上の整数で入れてください」 |
-| 猶予を 15 に戻して保存 | 「保存しました」。3つの欄が応答の値で入れ直される |
-| 長さの上限を 60 にして保存し、利用者Aで「3Dプリンタ1」に61分の予約を確保する。終わったら長さの上限を 1440 に戻す | 「1回の予約の長さの上限を超えています。」。欄が残る（RSV-6） |
-| 利用者Aで「3Dプリンタ1」に、今日の 23:00〜翌日 01:00 を確保する（今が 23:00 を過ぎていれば翌日の 23:00〜その翌日の 01:00） | 成功（TIM-8）。予約状況で、確保した日の一覧に `23:00–（翌日の日付） 01:00 予約済`、翌日の一覧に `（確保した日の日付） 23:00–01:00 予約済` が出て、翌日の空きは 01:00 から始まる（3.4） |
-| 管理者の画面で `admin3` を作る（ID を全角・大文字で入れる） | 「〇〇を作成しました。ID は admin3 です」 |
-| 自分の行 | 「（自分）」が付き、「パスワードの設定し直し」が出ない |
-| 利用者Bの窓で `/admin.html` を開き `admin2` で認証しておく。管理者の窓から `admin2` のパスワードを設定し直す | 成功の文。利用者Bの窓で管理者の画面を操作すると認証の画面に移り「認証が解けました…」 |
-| `admin2`・`admin3` を削除し、残った自分（`admin1`）を削除する | 他の2人は「〇〇を削除しました」。自分は「最後の1人の管理者は削除できません」 |
-| 段 1 の手順で `admin4` を作り、`admin1` で自分を削除する（自分の確かめの文で OK） | 認証の画面に移り「自分のアカウントを削除しました」 |
-| `admin4` で認証し、共有された情報を変更する。その後、利用者Aで操作する | 利用者Aは利用の開始の画面に移り「QR コードが新しくなりました…」。新しい URL を開くと戻れ、確保済みの予約は残っている（ADM-3） |
-
-**段 9 共通（SEC-1, RSV-23, 2.6, 2.4）**
-
-| 操作 | 期待する結果 |
-| --- | --- |
-| 利用者の名前を `<b>x</b>`、機器の名前を `<img src=x onerror=alert(1)>` にして、予約状況・自分の予約・予約の管理・機器の一覧を開く | どこでも文字のまま出る。太字にならず、ダイアログも出ない |
-| `public/` を `innerHTML` で検索する | 1か所もない（2.8） |
-| 確保のボタンを押してすぐもう1度押す | 押したボタンが応答まで押せない |
-| 利用者Aでログインした後、ページを読み込み直して自分の予約を押す | ログインの画面に移る（利用者は画面にだけ持つ。USR-3） |
-| `wrangler dev` を止めて操作する | 「うまくいきませんでした…」（2.2） |
-| `wrangler dev` を起動し直す。管理者の窓で「認証を解く」を押し、違うパスワードで11回続けて認証する。続けて正しいパスワードで認証する。認証が止まるので、この段の最後に行う | 遅くとも11回目から「失敗が続いたため、しばらく受け付けません…」。パスワードの欄が空になり ID の欄は残る。正しいパスワードでも同じ文（SEC-3。10分の区切りが変わるまで） |
-
-### 6.3 対応環境（NFR-1）
-
-- デプロイした後に、本番（`*.workers.dev`）で行う。スマートフォンからは手元の `localhost` を開けない。
-- iOS の Safari、Android の Chrome、PC の Chrome、PC の Edge の4つのそれぞれで、6.2 の段 2〜9 を通す（NFR-1 は「全機能」なので減らさない）。段 1 は PC の PowerShell で行い、ブラウザには関係しない。段 9 の `innerHTML` の検索と `wrangler dev` の停止は、ブラウザによらないので 6.2 で1回行えばよい。
-- スマートフォンでは、利用の開始を、PC の管理者の画面に出した QR コードをカメラで読んで行う（auth.md 2）。
-- 「現行版」は確かめた日の最新の版とし、確かめた日とブラウザの版を控える。
-- 本番で確かめた後は、確かめに使った機器・予約・管理者を画面から削除・取消しておく（データは消えず記録が残る。LOG-2）。
-
-### 6.4 性能（NFR-2）
-
-- デプロイした後に、本番で行う。
-- **規模の用意（NFR-3 の想定）。** 機器を5台にし、測る日の予約を20件、画面から手で入れる。件数の上限は数値の画面で一時的に上げ、終わったら戻す。「同時に見る人20人」は再現しない（NFR-2 は操作ごとに測ると定めている）。
-- **測る操作と基準。**
-
-| 操作 | 測る区間 | 基準 |
-| --- | --- | --- |
-| 空きの確認 | 予約状況の画面を出してから、時間帯の一覧が見えるまで | 3秒以内 |
-| 確保・予約なしの利用・利用開始・利用終了・取消・時間帯の変更 | ボタンを押してから、成功か断る理由の文が出るまで | 2秒以内 |
-| OPN-1（24時間）以上使わなかった後の最初の1回 | 上と同じ | 10秒以内 |
-
-- それぞれの操作を10回測り、9回以上が基準に収まれば合格とする。測り方は手のストップウォッチとし、画面に計測の仕組みは足さない（基準の2〜3秒に対して、手で測る誤差は小さい）。
-- **回線。** 要件は「校内の通常の回線と手持ちのスマートフォン」で測ると定めている。しかし、手持ちのスマートフォンは学校のルールで校内の回線につなげない。そのため、PC は校内の回線、スマートフォンは携帯の回線で測り、結果にどちらで測ったかを書く。要件どおりに測れないことは progress.md「保留していること」のとおり、要件を決めた人と相談する。
-- 結果（操作・端末・回線・10回の値・合否）を控える。控えは 6.1.1 と同じく `docs/test-records/` に、日付ごとの Markdown（例：`2026-11-xx-performance.md`）で置く（2026-11-20 に開発者が決定）。
-
-## 7. 採らなかった案
-
-| 案 | 理由 |
-| --- | --- |
-| JS をグローバル変数と `<script defer>` でつなぐ | どのファイルが何に頼るかが読み取りにくい（PRE-5）。読む順を HTML の並びに頼ることになる |
-| `innerHTML` にエスケープした文字列を入れる | エスケープを1か所でも忘れると SEC-1 が破れる。`innerHTML` を使わなければ、使っていないことを検索で確かめられる |
-| `<dialog>` で確かめの画面を作る | コードが増える。`confirm()` で足りる（作り込まない方針） |
-| HTML に1つだけメッセージの欄を置く | スマートフォンでは、操作した場所から見えないことがある |
-| CSP のヘッダ（`_headers`）を付ける | 要件にない多重の対策で、設定のファイルが増える。SEC-1 は `textContent` で満たす |
-| 送っている間、画面のすべてのボタンを止める | 台帳が1つずつ処理するので（RSV-23）、押したボタンを止めれば二重送信は防げる |
-| 時刻を `Date` で端末のタイムゾーンに直して扱う | 端末の設定に左右され、TIM-1 に反しやすい |
-| 画面での検証を台帳と同じだけ行う | 判定を2か所に持つことになり、食い違う。判定はサーバ側（RSV-24） |
-| qrcode-generator を CDN から読む | 外部に頼り、版が知らずに変わりうる。管理者の画面で値を扱う（SEC-4）ので、外部のスクリプトを読まない |
-| 予約状況の最初の日を端末の時計から作り、応答の `now` と違えば呼び直す | API は変えずに済むが、2.8 の「端末の時計を読まない」に例外ができる。`GET /api/devices` に `now` を足せば例外なしで済む（api.md 8.22） |
-| 予約状況を時間軸の図で描く | 作り込まない方針に合わない。文字の一覧で VIW-1・VIW-2 を満たせる |
-| 日をまたぐ時間帯を、選んだ日の範囲で切って出す | 一覧の形なら、もう一方の端に日付を付けて出すほうが簡単で、本当の時間帯を誤解しない |
-| 利用開始のボタンを `now` と開始時刻で出し分ける | 前倒しできるか（RSV-15）は同じ機器の他の予約によるので、画面では判定できない。台帳に任せ、断られた理由を出す |
-| `RULE_DEVICE_BUSY` のとき、自分の予約を引いて利用開始の案内を出し分ける | API の呼び出しが増える。案内を常に文に含めれば足りる |
-| `RULE_PAST` で、入力と `now` からどちらの欄の誤りかを示す | 判定を画面に持つことになる（RSV-24）。1つの文で両方を案内できる |
-| 登録で `RULE_USER_DUPLICATE` を受けたら、その組でそのままログインする | 学籍番号を打ち間違えて他の利用者と同じになったときに、気づかずにその人として操作する（3.3.3） |
-| 名前・期生の変更の画面に、生徒か教員か・学籍番号の欄も置く | ほかの利用者を選べることになり、「自分の分だけ」（USR-7）が画面の形でわからなくなる（screens-and-api.md 4） |
-| 名前・期生の変更の欄を空から始める | 期生だけ変えたいときも名前を打ち直すことになる。ログインの応答に名前・期生を入れる（api.md 8.15.1） |
-| 学籍番号を画面で全角→半角・小文字にそろえて送る | そろえ方を2か所に持つことになる。前後の空白を除くだけにし、そろえるのは台帳（USR-4） |
-| 名前の欄に `maxlength="30"` を付ける | `maxlength` は UTF-16 の単位で数え、台帳のコードポイントの数え方（rules.md 6.2）と食い違う |
-| 確保・予約なしの利用の画面でも機器を選べるようにする | 予約状況で見た機器と違う機器を選び違えうる。予約状況で選んだ機器に限る |
-| 管理者の画面では `messageFor` を通さず、`AUTH_REQUIRED`・`AUTH_REVOKED` の文を `admin.js` に書く | 文が2つのファイルに分かれ、文を直すときに探す場所が増える。`messages.js` に置き換えの表を持てば、文はすべて1か所にある |
-| 利用者の画面と管理者の画面で `messages.js` を分ける | 共通のコード（`INPUT_BODY`・`NOT_FOUND_DEVICE` など）の文を2か所に持つことになる |
-| 時刻の表示の関数を `user.js` と `admin.js` にそれぞれ書く | 同じ処理（2.8）を2か所に持つことになる。`time.js` を足す |
-| 機器の名前の変更・パスワードの設定し直しを、一覧の行ごとの欄で行う | 行ごとに欄が並び、パスワードの欄が一覧に並ぶ。3.7 の時間帯の変更と同じく、一覧の下に1つのフォームを出す形にそろえる |
-| 名前の変更・パスワードの入力に `window.prompt()` を使う | パスワードが伏せ字にならない。欄の初期値や `autocomplete` も付けられない |
-| 自分の行にもパスワードの設定し直しのボタンを出し、`RULE_ADMIN_SELF_RESET` で断らせる | 必ず断られる操作を出すことになる。自分の行は `GET /api/admin/me` の `id` で見分けられる |
-| 共有された情報の QR コードを `createImgTag`・`createSvgTag` で描く | HTML の文字列を返すので `innerHTML` が要る（2.8）。`createDataURL` を `<img>` の `src` に入れれば要らない |
-| 共有された情報の QR コードを、ほかの画面に移ったら消す | 印刷や保存の前に移ると、変更し直すほかに戻す手段がない（ADM-3）。`hidden` で隠すだけにし、ページを閉じれば消える |
-| 共有された情報の URL を文字で出さない | 文字で出すと人が打って使えるが、43文字のランダムな値で打つ手間は大きく、掲示の QR コードと同じく校内で共有する値である（auth.md 2）。出さないと、カメラのない PC や手元の `wrangler dev` で利用の開始を確かめられない |
-| 数値の画面に、保存した値の履歴を出す | 要件の画面は「現在の値と変更」だけ（screens-and-api.md 3。api.md 8.41） |
-| NFR-1 で、PC の Chrome だけですべてを通し、ほかのブラウザでは一部だけにする | 手間は減るが、NFR-1 の「全機能が使える」を確かめたことにならない |
-| NFR-2 で、同時に見る20人（NFR-3）を道具で再現する | 道具が増える。NFR-2 は操作ごとに10回測ると定めている |
-| NFR-2 を、画面に時間を測る仕組みを足して測る | 要件にない仕組みが画面に入る。基準の2〜3秒は手のストップウォッチで測れる |
-| `wrangler dev --ip 0.0.0.0` で、スマートフォンから手元のサーバを開いて NFR-1 を確かめる | 手持ちのスマートフォンは学校のルールで校内の回線につなげない。本番で確かめれば実際の配り方とも同じになる |
-| 6.2 の手順を機能ごとの節（3・4）に分けて書く | 前の段の結果（管理者・共有された情報・利用者・機器）を後の段で使うので、通す順に1か所に並べるほうが迷わない |
+案と採らなかった理由は [screens/decisions.md](screens/decisions.md) に書く。

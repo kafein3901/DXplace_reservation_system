@@ -1,4 +1,4 @@
-// 試行の上限（rules.md 6.3）
+// 試行の上限（rules/auth.md#auth-and-limits）
 import { describe, expect, test } from 'vitest';
 import {
   checkAdminLogin,

@@ -1,17 +1,18 @@
-// スキーマの版と適用（docs/design/detailed/schema.md 2〜5、docs/design/basic/architecture.md 7）
+// スキーマの版と適用（docs/design/detailed/schema.md#tables・docs/design/detailed/schema.md#indexes・docs/design/detailed/schema.md#initial-data・docs/design/detailed/schema.md#migrations、docs/design/basic/architecture.md#future-changes）
 //
 // 版は古い順に並べる。1つの版は { version, statements }。
-// 決まり（schema.md 5.3）：
-//   - 版を足すときは、表・列・索引を足す SQL だけを書く。既存の列を消す・名前を変える・意味を変える SQL は書かない
+// 決まり（schema.md#change-rules）：
+//   - 版を足すときは、表・列・索引を足す SQL と、足した列を既存の行のために埋める SQL、足した数値の初期値の行を入れる SQL だけを書く。
+//     既存の列を消す・名前を変える・意味を変える SQL と、既存の列の値を書き換える SQL は書かない
 //   - 適用済みの版の中身は書き換えない。直したいときは次の版を足す
 //   - 列を足すときは、NULL を許すか既定値を付ける
 export const MIGRATIONS = [
   {
-    // 版 1：schema.md 2 の表と 3 の索引、4 の初期データ。
-    // schema_migrations（2.11）は、版を読む前に applyMigrations が作る
+    // 版 1：schema.md#tables の表と 3 の索引、4 の初期データ。
+    // schema_migrations（schema.md#schema-migrations）は、版を読む前に applyMigrations が作る
     version: 1,
     statements: [
-      // 2.1 利用者（USR-3〜USR-7）
+      // schema.md#users：利用者（USR-3〜USR-7）
       `CREATE TABLE users (
         id          INTEGER PRIMARY KEY AUTOINCREMENT,
         role        TEXT    NOT NULL,
@@ -22,7 +23,7 @@ export const MIGRATIONS = [
         UNIQUE (role, student_id)
       ) STRICT`,
 
-      // 2.2 機器（MNG-1, MNG-2）
+      // schema.md#devices：機器（MNG-1, MNG-2）
       `CREATE TABLE devices (
         id          INTEGER PRIMARY KEY AUTOINCREMENT,
         name        TEXT    NOT NULL,
@@ -31,7 +32,7 @@ export const MIGRATIONS = [
       ) STRICT`,
       `CREATE UNIQUE INDEX devices_name_current ON devices (name) WHERE deleted_at IS NULL`,
 
-      // 2.3 予約（RSV-1〜RSV-20, MNG-2, MNG-3）
+      // schema.md#reservations：予約（RSV-1〜RSV-20, MNG-2, MNG-3）
       `CREATE TABLE reservations (
         id          INTEGER PRIMARY KEY AUTOINCREMENT,
         device_id   INTEGER NOT NULL REFERENCES devices (id),
@@ -48,7 +49,7 @@ export const MIGRATIONS = [
       `CREATE INDEX reservations_user_status ON reservations (user_id, status)`,
       `CREATE INDEX reservations_device_end ON reservations (device_id, end_at)`,
 
-      // 2.4 数値の履歴（RSV-25, RSV-26）
+      // schema.md#settings：数値の履歴（RSV-25, RSV-26）
       `CREATE TABLE settings (
         id            INTEGER PRIMARY KEY AUTOINCREMENT,
         key           TEXT    NOT NULL,
@@ -56,7 +57,7 @@ export const MIGRATIONS = [
         effective_at  INTEGER NOT NULL
       ) STRICT`,
 
-      // 2.5 管理者（ADM-2）
+      // schema.md#admins：管理者（ADM-2）
       `CREATE TABLE admins (
         id                   INTEGER PRIMARY KEY AUTOINCREMENT,
         login_id             TEXT    NOT NULL UNIQUE,
@@ -69,14 +70,14 @@ export const MIGRATIONS = [
         deleted_at           INTEGER
       ) STRICT`,
 
-      // 2.6 共有された情報（ADM-3）
+      // schema.md#shared-infos：共有された情報（ADM-3）
       `CREATE TABLE shared_infos (
         id          INTEGER PRIMARY KEY AUTOINCREMENT,
         hash        BLOB    NOT NULL,
         created_at  INTEGER NOT NULL
       ) STRICT`,
 
-      // 2.7 利用を始めた証明（USR-2）
+      // schema.md#user-sessions：利用を始めた証明（USR-2）
       `CREATE TABLE user_sessions (
         id              INTEGER PRIMARY KEY AUTOINCREMENT,
         token_hash      BLOB    NOT NULL UNIQUE,
@@ -84,7 +85,7 @@ export const MIGRATIONS = [
         created_at      INTEGER NOT NULL
       ) STRICT`,
 
-      // 2.8 管理者の認証（ADM-2）
+      // schema.md#admin-sessions：管理者の認証（ADM-2）
       `CREATE TABLE admin_sessions (
         id                INTEGER PRIMARY KEY AUTOINCREMENT,
         token_hash        BLOB    NOT NULL UNIQUE,
@@ -94,7 +95,7 @@ export const MIGRATIONS = [
         ended_at          INTEGER
       ) STRICT`,
 
-      // 2.9 出来事の記録（LOG-1〜LOG-5）
+      // schema.md#events：出来事の記録（LOG-1〜LOG-5）
       `CREATE TABLE events (
         id              INTEGER PRIMARY KEY AUTOINCREMENT,
         at              INTEGER NOT NULL,
@@ -111,7 +112,7 @@ export const MIGRATIONS = [
       `CREATE INDEX events_device_at ON events (device_id, at)`,
       `CREATE INDEX events_user_at ON events (user_id, at)`,
 
-      // 2.10 認証の失敗（SEC-3、LOG-4）
+      // schema.md#auth-failures：認証の失敗（SEC-3、LOG-4）
       `CREATE TABLE auth_failures (
         id                       INTEGER PRIMARY KEY AUTOINCREMENT,
         entry                    TEXT    NOT NULL,
@@ -133,9 +134,35 @@ export const MIGRATIONS = [
         ('max_length_minutes', 1440, 0)`,
     ],
   },
+  {
+    // 版 2：自己紹介（USR-11）と確保を解かれた自分の予約（VIW-6）のための列・索引・初期データ（schema.md#version-2）
+    version: 2,
+    statements: [
+      // schema.md#users：現在の自己紹介。持たなければ NULL
+      `ALTER TABLE users ADD COLUMN intro TEXT`,
+
+      // schema.md#reservations：確保を解かれた時刻。確保中は NULL
+      `ALTER TABLE reservations ADD COLUMN released_at INTEGER`,
+
+      // 既存の解かれた予約は、今の状態へ移った記録の at で埋める。記録の行がなければ NULL のまま残る
+      `UPDATE reservations
+       SET released_at = (
+         SELECT MAX(e.at) FROM events AS e
+         WHERE e.reservation_id = reservations.id
+           AND e.kind = 'reservation_status'
+           AND json_extract(e.detail, '$.to') = reservations.status
+       )
+       WHERE status NOT IN ('reserved', 'in_use')`,
+
+      `CREATE INDEX reservations_user_released ON reservations (user_id, released_at)`,
+
+      // 4 初期データ
+      `INSERT INTO settings (key, value, effective_at) VALUES ('released_days', 7, 0)`,
+    ],
+  },
 ];
 
-// 足りない版を古い順に1つずつ適用する（schema.md 5.2）。台帳の constructor が blockConcurrencyWhile の中で呼ぶ。
+// 足りない版を古い順に1つずつ適用する（schema.md#applying）。台帳の constructor が blockConcurrencyWhile の中で呼ぶ。
 // now は適用した時刻。migrations はテストが版を足した一覧を渡すためにある。
 // 途中で失敗した版はトランザクションで取り消され、例外はそのまま外に出る
 export function applyMigrations(storage, now, migrations = MIGRATIONS) {

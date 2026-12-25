@@ -1,20 +1,31 @@
-// 利用の開始と利用者の証明（api.md 8.11〜8.14）
-import { env } from 'cloudflare:test';
+// 利用の開始と利用者の証明（api/session.md）
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { ok, refuse } from '../../src/api/respond.js';
-import { buildRoutes } from '../../src/api/routes.js';
 import { sha256 } from '../../src/lib/hash.js';
-import { MIN, ORIGIN, T10, fixedClock, insertReservation, rows, seedDeviceAndUser, withLedger } from './helpers.js';
+import {
+  COOKIE_ATTRIBUTES,
+  IP,
+  MIN,
+  T10,
+  codeOf,
+  fastRoutes,
+  hex,
+  insertReservation,
+  loginNewAdmin,
+  req,
+  rows,
+  seedDeviceAndUser,
+  send as sendTo,
+  setSharedInfo,
+  setup,
+  userTokenOf,
+  withLedger,
+} from './helpers.js';
 
-const PASSWORD = 'Correct-Horse-Battery-01';
-const IP = '192.0.2.1';
-const COOKIE_ATTRIBUTES = 'Max-Age=34560000; Path=/; Secure; HttpOnly; SameSite=Strict';
-
-// 速い計算の関数に差し替える（PBKDF2 はこの機能の対象ではない）。
-// 利用者の API はまだないので、共3（api.md 8.12）を確かめるテスト用の経路を足す（api.md 3.2）。
+// 共3（api/session.md#proof）を確かめるテスト用の経路を足す（api.md#ledger）。
 // 本文の fail が真なら、共3 を通った後の段で断る
 const routes = [
-  ...buildRoutes({ derivePassword: (password, salt) => sha256(`${password}:${[...salt].join(',')}`) }),
+  ...fastRoutes,
   {
     method: 'POST',
     path: '/api/test/user',
@@ -24,63 +35,10 @@ const routes = [
   },
 ];
 
-// cookie は利用者の Cookie の値、admin は管理者の Cookie の値
-function req(method, path, { body, cookie, admin, origin = ORIGIN, ip = IP } = {}) {
-  const headers = { 'CF-Connecting-IP': ip };
-  if (origin !== null) headers.Origin = origin;
-  const cookies = [];
-  if (cookie !== undefined) cookies.push(`__Host-dxp_user=${cookie}`);
-  if (admin !== undefined) cookies.push(`__Host-dxp_admin=${admin}`);
-  if (cookies.length > 0) headers.Cookie = cookies.join('; ');
-  const init = { method, headers };
-  if (body !== undefined) init.body = typeof body === 'string' ? body : JSON.stringify(body);
-  return new Request(`${ORIGIN}${path}`, init);
-}
-
+const send = (ledger, request, { at = T10 } = {}) => sendTo(ledger, request, { at, routes });
 const startReq = (k, options = {}) => req('POST', '/api/session', { body: { k }, ...options });
-const statusReq = (cookie) => req('GET', '/api/session', { cookie });
-const userApiReq = (cookie, options = {}) => req('POST', '/api/test/user', { body: {}, cookie, ...options });
-
-async function send(ledger, request, { at = T10 } = {}) {
-  const response = await ledger.handle(request, fixedClock(at), routes);
-  return { status: response.status, body: await response.json(), setCookie: response.headers.get('Set-Cookie') };
-}
-
-const codeOf = (result) => result.body.error?.code;
-const userTokenOf = (result) => /^__Host-dxp_user=([^;]*);/.exec(result.setCookie)[1];
-const hex = (bytes) => [...new Uint8Array(bytes)].map((b) => b.toString(16).padStart(2, '0')).join('');
-
-// 管理者を作って認証し、証明の値を返す
-async function adminToken(ledger, loginId = 'tanaka') {
-  const created = await send(
-    ledger,
-    new Request(`${ORIGIN}/api/maint/admins`, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${env.MAINT_KEY}` },
-      body: JSON.stringify({ login_id: loginId, display_name: '田中 太郎', password: PASSWORD }),
-    }),
-  );
-  expect(created.status).toBe(200);
-  const login = await send(ledger, req('POST', '/api/admin/login', { body: { login_id: loginId, password: PASSWORD } }));
-  expect(login.status).toBe(200);
-  return /^__Host-dxp_admin=([^;]*);/.exec(login.setCookie)[1];
-}
-
-// 共有された情報を設定し、値を返す（api.md 8.9）
-async function setSharedInfo(ledger, admin) {
-  const result = await send(ledger, req('POST', '/api/admin/shared-info', { body: {}, admin }));
-  expect(result.status).toBe(200);
-  return result.body.data.value;
-}
-
-// 管理者を作り、共有された情報を設定し、利用を始める
-async function setup(ledger) {
-  const admin = await adminToken(ledger);
-  const k = await setSharedInfo(ledger, admin);
-  const started = await send(ledger, startReq(k));
-  expect(started.status).toBe(200);
-  return { admin, k, user: userTokenOf(started) };
-}
+const statusReq = (user) => req('GET', '/api/session', { user });
+const userApiReq = (user, options = {}) => req('POST', '/api/test/user', { body: {}, user, ...options });
 
 const userSessions = (state) => rows(state, 'SELECT * FROM user_sessions ORDER BY id');
 const failures = (state) => rows(state, "SELECT * FROM auth_failures WHERE entry = 'shared_info' ORDER BY id");
@@ -101,12 +59,12 @@ function insertFailures(state, count, { client = IP, window = T10 } = {}) {
 describe('USR-2 利用の開始（POST /api/session）', () => {
   test('USR-2 設定で返った値で呼ぶと、現在の版の行が1つでき、属性付きの Set-Cookie が付き、GET が active: true', async () => {
     await withLedger(async (ledger, state) => {
-      const admin = await adminToken(ledger);
+      const admin = await loginNewAdmin(ledger);
       const k = await setSharedInfo(ledger, admin);
 
       const result = await send(ledger, startReq(k), { at: T10 + 1234 });
       expect(result.status).toBe(200);
-      expect(result.body).toEqual({ ok: true, data: {} });
+      expect(result.body).toEqual({ ok: true, data: { now_ms: T10 + 1234 } });
       const token = userTokenOf(result);
       expect(token).toMatch(/^[A-Za-z0-9_-]{43}$/);
       expect(result.setCookie).toBe(`__Host-dxp_user=${token}; ${COOKIE_ATTRIBUTES}`);
@@ -119,7 +77,7 @@ describe('USR-2 利用の開始（POST /api/session）', () => {
       expect(sessions[0].created_at).toBe(T10 + 1234);
 
       const status = await send(ledger, statusReq(token));
-      expect(status.body).toEqual({ ok: true, data: { active: true } });
+      expect(status.body).toEqual({ ok: true, data: { active: true, now_ms: T10 } });
       expect(status.setCookie).toBe(`__Host-dxp_user=${token}; ${COOKIE_ATTRIBUTES}`);
     });
   });
@@ -134,9 +92,9 @@ describe('USR-2 利用の開始（POST /api/session）', () => {
       const { k, user } = await setup(ledger);
       const sessions = userSessions(state);
 
-      const result = await send(ledger, req('POST', '/api/session', { body: makeBody(k), cookie: user }));
+      const result = await send(ledger, req('POST', '/api/session', { body: makeBody(k), user }));
       expect(result.status).toBe(200);
-      expect(result.body).toEqual({ ok: true, data: {} });
+      expect(result.body).toEqual({ ok: true, data: { now_ms: T10 } });
       expect(result.setCookie).toBe(`__Host-dxp_user=${user}; ${COOKIE_ATTRIBUTES}`);
       expect(userSessions(state)).toEqual(sessions);
       expect(failures(state)).toHaveLength(0);
@@ -162,7 +120,7 @@ describe('ADM-3 共有された情報の変更と利用者の証明', () => {
       await setSharedInfo(ledger, admin);
 
       const status = await send(ledger, statusReq(user));
-      expect(status.body).toEqual({ ok: true, data: { active: false, reason: 'AUTH_REVOKED' } });
+      expect(status.body).toEqual({ ok: true, data: { active: false, reason: 'AUTH_REVOKED', now_ms: T10 } });
       expect(status.setCookie).toBeNull();
 
       const api = await send(ledger, userApiReq(user));
@@ -178,8 +136,8 @@ describe('ADM-3 共有された情報の変更と利用者の証明', () => {
 
       expect(codeOf(await send(ledger, startReq(oldK)))).toBe('AUTH_SHARED_INFO_WRONG');
 
-      // 止められた証明はないものと同じに扱い、新しい行を足して Cookie を上書きする（api.md 8.11）
-      const result = await send(ledger, startReq(newK, { cookie: user }));
+      // 止められた証明はないものと同じに扱い、新しい行を足して Cookie を上書きする（api/session.md#start）
+      const result = await send(ledger, startReq(newK, { user }));
       expect(result.status).toBe(200);
       const newUser = userTokenOf(result);
       expect(newUser).not.toBe(user);
@@ -187,13 +145,13 @@ describe('ADM-3 共有された情報の変更と利用者の証明', () => {
       const sessions = userSessions(state);
       const versions = rows(state, 'SELECT id FROM shared_infos ORDER BY id').map((r) => r.id);
       expect(sessions.map((s) => s.shared_info_id)).toEqual(versions);
-      expect((await send(ledger, statusReq(newUser))).body.data).toEqual({ active: true });
+      expect((await send(ledger, statusReq(newUser))).body.data).toEqual({ active: true, now_ms: T10 });
       expect((await send(ledger, req('GET', '/api/admin/me', { admin }))).status).toBe(200);
     });
   });
 });
 
-describe('USR-2 利用者の証明（api.md 8.12・8.13）', () => {
+describe('USR-2 利用者の証明（api/session.md#proof・api/session.md#status）', () => {
   test.each([
     ['Cookie がない', () => undefined],
     ['形が違う（42文字）', () => 'a'.repeat(42)],
@@ -205,7 +163,7 @@ describe('USR-2 利用者の証明（api.md 8.12・8.13）', () => {
 
       const status = await send(ledger, statusReq(cookie));
       expect(status.status).toBe(200);
-      expect(status.body).toEqual({ ok: true, data: { active: false, reason: 'AUTH_REQUIRED' } });
+      expect(status.body).toEqual({ ok: true, data: { active: false, reason: 'AUTH_REQUIRED', now_ms: T10 } });
       expect(status.setCookie).toBeNull();
 
       const api = await send(ledger, userApiReq(cookie));
@@ -216,7 +174,7 @@ describe('USR-2 利用者の証明（api.md 8.12・8.13）', () => {
 
   test('USR-2 未設定の台帳では GET の reason は AUTH_REQUIRED', async () => {
     await withLedger(async (ledger) => {
-      expect((await send(ledger, statusReq(undefined))).body.data).toEqual({ active: false, reason: 'AUTH_REQUIRED' });
+      expect((await send(ledger, statusReq(undefined))).body.data).toEqual({ active: false, reason: 'AUTH_REQUIRED', now_ms: T10 });
     });
   });
 
@@ -255,8 +213,9 @@ describe('ADM-1 利用者と管理者の証明を分ける', () => {
       expect((await send(ledger, req('GET', '/api/session', { admin }))).body.data).toEqual({
         active: false,
         reason: 'AUTH_REQUIRED',
+        now_ms: T10,
       });
-      expect(codeOf(await send(ledger, req('GET', '/api/admin/me', { cookie: user })))).toBe('AUTH_REQUIRED');
+      expect(codeOf(await send(ledger, req('GET', '/api/admin/me', { user })))).toBe('AUTH_REQUIRED');
     });
   });
 });
@@ -344,7 +303,7 @@ describe('SEC-3 利用の開始の試行の上限', () => {
     await withLedger(async (ledger, state) => {
       const { user } = await setup(ledger);
       insertFailures(state, 200);
-      const result = await send(ledger, startReq('x'.repeat(43), { cookie: user }));
+      const result = await send(ledger, startReq('x'.repeat(43), { user }));
       expect(result.status).toBe(200);
       expect(result.setCookie).toBe(`__Host-dxp_user=${user}; ${COOKIE_ATTRIBUTES}`);
     });
@@ -371,7 +330,7 @@ describe('SEC-4 利用の開始で例外が起きたとき', () => {
 
   test('SEC-4 証明の行を足すところで例外が起きると 500 で、console.error に送った値が出ず、行も増えない', async () => {
     await withLedger(async (ledger, state) => {
-      const admin = await adminToken(ledger);
+      const admin = await loginNewAdmin(ledger);
       const k = await setSharedInfo(ledger, admin);
       state.storage.sql.exec('ALTER TABLE user_sessions RENAME TO user_sessions_moved');
       const errors = [];
@@ -395,7 +354,7 @@ describe('SEC-4 利用の開始で例外が起きたとき', () => {
 describe('LOG-4 利用の開始の記録', () => {
   test('LOG-4 成功しても events に行ができない。どの表にも共有された情報の値・証明の値が入らず、token_hash は証明の値の SHA-256', async () => {
     await withLedger(async (ledger, state) => {
-      const admin = await adminToken(ledger);
+      const admin = await loginNewAdmin(ledger);
       const k = await setSharedInfo(ledger, admin);
       // 失敗の行も作っておく
       await send(ledger, startReq('x'.repeat(43)));
@@ -425,7 +384,7 @@ describe('RSV-21 利用の開始と自動の変化', () => {
 
   test('RSV-21 失敗と active: false では変わらず、利用の開始の成功・有効な証明での POST・active: true の GET で無断不使用になる', async () => {
     await withLedger(async (ledger, state) => {
-      const admin = await adminToken(ledger);
+      const admin = await loginNewAdmin(ledger);
       const k = await setSharedInfo(ledger, admin);
       seedDeviceAndUser(state);
 
@@ -440,12 +399,47 @@ describe('RSV-21 利用の開始と自動の変化', () => {
       const user = userTokenOf(started);
 
       addDue(state);
-      expect((await send(ledger, startReq(k, { cookie: user }), { at: AT })).status).toBe(200);
+      expect((await send(ledger, startReq(k, { user }), { at: AT })).status).toBe(200);
       expect(statuses(state)).toEqual(['no_show', 'no_show']);
 
       addDue(state);
       expect((await send(ledger, statusReq(user), { at: AT })).body.data.active).toBe(true);
       expect(statuses(state)).toEqual(['no_show', 'no_show', 'no_show']);
+    });
+  });
+});
+
+describe('VIW-5, TIM-1 利用の開始の応答の時刻（now_ms）', () => {
+  // 秒とミリ秒を含む時刻。now_ms はこの値そのもので、分に切り捨てない
+  const AT = T10 + 30_123;
+
+  test('VIW-5, TIM-1 利用の開始の成功・有効な証明での POST・active: true と active: false の GET の now_ms が時計の値そのもの', async () => {
+    await withLedger(async (ledger) => {
+      const admin = await loginNewAdmin(ledger);
+      const k = await setSharedInfo(ledger, admin);
+
+      const inactive = await send(ledger, statusReq(undefined), { at: AT });
+      expect(inactive.body.data).toEqual({ active: false, reason: 'AUTH_REQUIRED', now_ms: AT });
+
+      const started = await send(ledger, startReq(k), { at: AT });
+      expect(started.body).toEqual({ ok: true, data: { now_ms: AT } });
+      const user = userTokenOf(started);
+
+      const again = await send(ledger, startReq(k, { user }), { at: AT + 1 });
+      expect(again.body).toEqual({ ok: true, data: { now_ms: AT + 1 } });
+
+      const active = await send(ledger, statusReq(user), { at: AT + 2 });
+      expect(active.body.data).toEqual({ active: true, now_ms: AT + 2 });
+    });
+  });
+
+  test('VIW-5 断る POST の本文には data がない', async () => {
+    await withLedger(async (ledger) => {
+      const admin = await loginNewAdmin(ledger);
+      await setSharedInfo(ledger, admin);
+      const result = await send(ledger, startReq('x'.repeat(43)), { at: AT });
+      expect(codeOf(result)).toBe('AUTH_SHARED_INFO_WRONG');
+      expect(result.body).toEqual({ ok: false, error: { code: 'AUTH_SHARED_INFO_WRONG' } });
     });
   });
 });

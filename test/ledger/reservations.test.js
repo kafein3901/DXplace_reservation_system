@@ -1,7 +1,7 @@
-// 予約状況・確保（api.md 8.24〜8.26）
+// 予約状況・確保（api/reservations.md）
 import { describe, expect, test } from 'vitest';
 import { SQL_DAY_RESERVATIONS } from '../../src/store/reservations.js';
-import { T10, insertReservation, rows, withLedger } from './helpers.js';
+import { T10, codeOf, insertReservation, req, rows, send, setup, withLedger } from './helpers.js';
 import {
   DAY,
   DAY_START,
@@ -10,15 +10,11 @@ import {
   TEACHER,
   at,
   body,
-  codeOf,
   dayReq,
   events,
-  req,
   reservations,
   reserveReq,
   seed,
-  send,
-  setup,
 } from './reservation-helpers.js';
 
 describe('RSV-2 確保', () => {
@@ -48,6 +44,7 @@ describe('RSV-2 確保', () => {
           cause: null,
           walk_in: 0,
           created_at: T10 + 30_123,
+          released_at: null,
         },
       ]);
       const created = events(state, 'reservation_created');
@@ -354,10 +351,10 @@ describe('VIW-1 予約状況', () => {
         date: DAY,
         now: '2026-11-20T10:00',
         slots: [
-          { start: '2026-11-20T07:00', end: '2026-11-20T07:30', status: 'admin_finished', user_id: 1, name: '山田', cohort: 12 },
-          { start: '2026-11-20T08:00', end: '2026-11-20T09:00', status: 'finished', user_id: 1, name: '山田', cohort: 12 },
-          { start: '2026-11-20T09:30', end: '2026-11-20T12:00', status: 'in_use', user_id: 2, name: '鈴木', cohort: null },
-          { start: '2026-11-20T15:00', end: '2026-11-20T16:00', status: 'reserved', user_id: 1, name: '山田', cohort: 12 },
+          { start: '2026-11-20T07:00', end: '2026-11-20T07:30', status: 'admin_finished', user_id: 1, name: '山田', cohort: 12, intro: null },
+          { start: '2026-11-20T08:00', end: '2026-11-20T09:00', status: 'finished', user_id: 1, name: '山田', cohort: 12, intro: null },
+          { start: '2026-11-20T09:30', end: '2026-11-20T12:00', status: 'in_use', user_id: 2, name: '鈴木', cohort: null, intro: null },
+          { start: '2026-11-20T15:00', end: '2026-11-20T16:00', status: 'reserved', user_id: 1, name: '山田', cohort: 12, intro: null },
         ],
       });
     });
@@ -385,7 +382,7 @@ describe('VIW-1 予約状況', () => {
       insertReservation(state, { startAt: at(9), endAt: T10, status: 'in_use' });
       const slots = (await send(ledger, dayReq(user))).body.data.slots;
       expect(slots).toEqual([
-        { start: '2026-11-20T09:00', end: '2026-11-20T10:00', status: 'finished', user_id: 1, name: '山田', cohort: 12 },
+        { start: '2026-11-20T09:00', end: '2026-11-20T10:00', status: 'finished', user_id: 1, name: '山田', cohort: 12, intro: null },
       ]);
     });
   });

@@ -1,9 +1,9 @@
-// Cookie の読み取りと Set-Cookie の値（docs/design/detailed/rules.md 6.3、docs/design/basic/auth.md 3。ADM-2, USR-2）
+// Cookie の読み取りと Set-Cookie の値（docs/design/detailed/rules/auth.md#auth-and-limits、docs/design/basic/auth.md#proof。ADM-2, USR-2）
 
 export const ADMIN_COOKIE = '__Host-dxp_admin';
 export const USER_COOKIE = '__Host-dxp_user';
 
-// 400日（auth.md 3）。使うたびに同じ値で送り直して延ばす
+// 400日（auth.md#proof）。使うたびに同じ値で送り直して延ばす
 const MAX_AGE = 34_560_000;
 const ATTRIBUTES = 'Path=/; Secure; HttpOnly; SameSite=Strict';
 

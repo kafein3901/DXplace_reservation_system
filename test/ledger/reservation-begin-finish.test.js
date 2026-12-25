@@ -1,26 +1,23 @@
-// 利用開始・利用終了（api.md 8.34〜8.36。RSV-13〜RSV-19, RSV-6, RSV-23, TIM-4, TIM-7, LOG-3）。
+// 利用開始・利用終了（api/reservation-begin-finish.md。RSV-13〜RSV-19, RSV-6, RSV-23, TIM-4, TIM-7, LOG-3）。
 // 時計は 10:00:30（nowMin = 10:00）、猶予は初期値（15分）
 import { describe, expect, test } from 'vitest';
-import { T10, insertReservation, rows, withLedger } from './helpers.js';
+import { T10, codeOf, insertReservation, req, send, setSetting, setup, withLedger } from './helpers.js';
 import {
   DAY,
+  PAST_STATES,
   STUDENT,
   TEACHER,
   at,
   body,
-  codeOf,
   dayReq,
   events,
-  req,
   reservations,
   reserveReq,
   seed,
-  send,
-  setup,
+  snapshot,
 } from './reservation-helpers.js';
 
 const NOW_AT = T10 + 30_000;
-const PAST_STATES = ['cancelled', 'no_show', 'finished', 'admin_cancelled', 'admin_finished'];
 
 const beginReq = (user, id, payload = STUDENT, options = {}) =>
   req('POST', `/api/reservations/${id}/begin`, { body: payload, user, ...options });
@@ -29,10 +26,6 @@ const finishReq = (user, id, payload = STUDENT, options = {}) =>
 const sendAt = (ledger, request, time = NOW_AT) => send(ledger, request, { at: time });
 const walkInReq = (user, end, who = STUDENT, deviceId = 1) =>
   req('POST', '/api/walk-ins', { body: { ...who, device_id: deviceId, end: `${DAY}T${end}` }, user });
-const allEvents = (state) => rows(state, 'SELECT * FROM events ORDER BY id');
-const snapshot = (state) => ({ reservations: reservations(state), events: allEvents(state) });
-const setSetting = (state, key, value, effectiveAt) =>
-  state.storage.sql.exec('INSERT INTO settings (key, value, effective_at) VALUES (?, ?, ?)', key, value, effectiveAt);
 const NEXT_DAY = (hour, minute = 0) => at(24 + hour, minute);
 
 describe('RSV-14 利用開始', () => {

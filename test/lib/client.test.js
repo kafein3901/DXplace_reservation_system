@@ -1,4 +1,4 @@
-// 試行を数える相手（rules.md 6.2）
+// 試行を数える相手（rules/admins.md#input）
 import { describe, expect, test } from 'vitest';
 import { clientKey } from '../../src/lib/client.js';
 

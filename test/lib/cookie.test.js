@@ -1,4 +1,4 @@
-// Cookie の読み取りと Set-Cookie の値（rules.md 6.3、auth.md 3）
+// Cookie の読み取りと Set-Cookie の値（rules/auth.md#auth-and-limits、auth.md#proof）
 import { describe, expect, test } from 'vitest';
 import { adminCookie, clearAdminCookie, isTokenFormat, readCookie, userCookie } from '../../src/lib/cookie.js';
 

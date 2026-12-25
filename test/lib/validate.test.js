@@ -1,9 +1,10 @@
-// 管理者の入力の検証（rules.md 6.2）
+// 管理者の入力の検証（rules/admins.md#input）
 import { describe, expect, test } from 'vitest';
 import {
   toHalfWidthLower,
   validateCohort,
   validateDeviceName,
+  validateIntro,
   validateLoginId,
   validateName,
   validatePassword,
@@ -122,7 +123,7 @@ describe('SEC-3 パスワード（validatePassword）', () => {
   });
 });
 
-// 利用者の入力の検証（rules.md 6.4）
+// 利用者の入力の検証（rules/users.md#input）
 describe('USR-3 生徒か教員か（validateRole）', () => {
   test.each(['student', 'teacher'])('USR-3 %s を受け付ける', (input) => {
     expect(validateRole(input)).toEqual({ ok: true, value: input });
@@ -237,4 +238,69 @@ describe('RSV-25 数値の変更の値（validateSettingValue）', () => {
       expect(validateSettingValue(key, input)).toEqual({ ok: false, code: 'INPUT_SETTING_VALUE' });
     },
   );
+
+  const DAY_MAX = Math.floor(Number.MAX_SAFE_INTEGER / 86400000);
+
+  test.each([1, 7, DAY_MAX])('RSV-25 released_days の %d を受け付ける', (input) => {
+    expect(validateSettingValue('released_days', input)).toEqual({ ok: true, value: input });
+  });
+
+  test.each([
+    ['0', 0],
+    ['負の数', -1],
+    ['小数', 1.5],
+    ['NaN', NaN],
+    ['Infinity', Infinity],
+    ['ミリ秒に直すと安全な整数を超える', DAY_MAX + 1],
+    ['安全な整数を超える', Number.MAX_SAFE_INTEGER + 1],
+  ])('RSV-25 released_days で %s は INPUT_SETTING_VALUE', (_, input) => {
+    expect(validateSettingValue('released_days', input)).toEqual({ ok: false, code: 'INPUT_SETTING_VALUE' });
+  });
+
+  test('RSV-25 released_days の上限は日の単位で決まり、分の上限（MINUTE_MAX）とは違う', () => {
+    expect(DAY_MAX + 1).toBeLessThan(MINUTE_MAX);
+    expect(validateSettingValue('grace_minutes', DAY_MAX + 1)).toEqual({ ok: true, value: DAY_MAX + 1 });
+  });
+});
+
+describe('USR-11 自己紹介（validateIntro）', () => {
+  test.each([
+    ['1文字', 'あ', 'あ'],
+    ['200文字（コードポイント）', 'あ'.repeat(200), 'あ'.repeat(200)],
+    ['途中に LF を含む', 'よろしく\nお願いします', 'よろしく\nお願いします'],
+    ['CR LF を LF にそろえる', 'a\r\nb', 'a\nb'],
+    ['単独の CR を LF にそろえる', 'a\rb', 'a\nb'],
+    ['CR LF と CR が続いても1つずつそろえる', 'a\r\n\rb', 'a\n\nb'],
+    ['前後の空白・全角の空白・改行・タブを除く', ' \u{3000}\r\n\ta\nb\t\n\u{3000} ', 'a\nb'],
+    ['前後に空白がある200文字', `  ${'あ'.repeat(200)}\n\u{3000}`, 'あ'.repeat(200)],
+    ['CR LF の改行を1文字と数えて200文字', `${'あ'.repeat(99)}\r\n${'あ'.repeat(100)}`, `${'あ'.repeat(99)}\n${'あ'.repeat(100)}`],
+    ['絵文字1つを1文字と数える', '\u{1F600}'.repeat(200), '\u{1F600}'.repeat(200)],
+    ['前後の U+2028・U+2029 は除く', '\u{2028}a\u{2029}', 'a'],
+    ['全角・半角はそろえない', 'ＡＢＣ abc', 'ＡＢＣ abc'],
+  ])('USR-11 %s を受け付ける', (_, input, value) => {
+    expect(validateIntro(input)).toEqual({ ok: true, value });
+  });
+
+  test.each([
+    ['空', ''],
+    ['空白だけ', ' \u{3000} '],
+    ['改行だけ', '\r\n\n\r'],
+    ['空白・改行・タブだけ', ' \n\t\u{3000}'],
+  ])('USR-11 %s は value が null（削除）', (_, input) => {
+    expect(validateIntro(input)).toEqual({ ok: true, value: null });
+  });
+
+  test.each([
+    ['201文字', 'あ'.repeat(201)],
+    ['改行を LF にそろえて201文字', `${'あ'.repeat(100)}\r\n${'あ'.repeat(100)}`],
+    ['絵文字201個', '\u{1F600}'.repeat(201)],
+    ['途中のタブ', 'a\tb'],
+    ['途中の U+0000', 'a\x00b'],
+    ['途中の U+0085', 'a\x85b'],
+    ['途中の U+007F', 'a\x7fb'],
+    ['途中の U+2028', 'a\u{2028}b'],
+    ['途中の U+2029', 'a\u{2029}b'],
+  ])('USR-11 %s は INPUT_INTRO', (_, input) => {
+    expect(validateIntro(input)).toEqual({ ok: false, code: 'INPUT_INTRO' });
+  });
 });

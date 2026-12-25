@@ -1,15 +1,13 @@
-// 管理者の認証した状態の表（docs/design/detailed/schema.md 2.8。ADM-2）
+// 管理者の認証した状態の表（docs/design/detailed/schema.md#admin-sessions。ADM-2）
 // 行は消さない。認証を解くときは ended_at を入れる（LOG-5）
+import { findOne } from './query.js';
 
 // Cookie の値の SHA-256 で引く。なければ null
 export function findAdminSessionByHash(sql, tokenHash) {
-  return (
-    sql
-      .exec(
-        'SELECT id, admin_id, password_version, created_at, ended_at FROM admin_sessions WHERE token_hash = ?',
-        tokenHash,
-      )
-      .toArray()[0] ?? null
+  return findOne(
+    sql,
+    'SELECT id, admin_id, password_version, created_at, ended_at FROM admin_sessions WHERE token_hash = ?',
+    tokenHash,
   );
 }
 

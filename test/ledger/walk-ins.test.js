@@ -1,22 +1,7 @@
-// 予約なしの利用（api.md 8.27・8.28）
+// 予約なしの利用（api/walk-ins.md#create・api/walk-ins.md#test-points）
 import { describe, expect, test } from 'vitest';
-import { T10, insertReservation, withLedger } from './helpers.js';
-import {
-  DAY,
-  STUDENT,
-  TEACHER,
-  at,
-  body,
-  codeOf,
-  dayReq,
-  events,
-  req,
-  reservations,
-  reserveReq,
-  seed,
-  send,
-  setup,
-} from './reservation-helpers.js';
+import { T10, codeOf, insertReservation, req, send, setup, withLedger } from './helpers.js';
+import { DAY, STUDENT, TEACHER, at, body, dayReq, events, reservations, reserveReq, seed } from './reservation-helpers.js';
 
 const walkInReq = (user, payload, options = {}) => req('POST', '/api/walk-ins', { body: payload, user, ...options });
 
@@ -50,6 +35,7 @@ describe('RSV-17 予約なしの利用', () => {
           cause: null,
           walk_in: 1,
           created_at: T10 + 30_123,
+          released_at: null,
         },
       ]);
       const started = events(state, 'walk_in_started');

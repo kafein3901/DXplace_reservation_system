@@ -1,10 +1,14 @@
 # 依存パッケージ
 node_modules/
 
-# 秘密情報（CLAUDE.md「秘密情報をコミットしない」）
+# 秘密情報（docs/design/basic/architecture.md#implementation-rules「実装全体の決まり」）
 .env
 .env.*
 .dev.vars
+# 保守用の API に送るパスワード（docs/guides/maint-api.md）
+body.json
+# 使い捨ての保守用の鍵が入る（docs/guides/manual-test.md#integration-test）
+.claude/launch.json
 
 # wrangler の作業ファイル
 .wrangler/

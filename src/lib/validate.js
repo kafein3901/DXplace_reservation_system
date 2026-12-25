@@ -1,6 +1,7 @@
-// 入力の検証（docs/design/detailed/rules.md 1.2・6.2）
+// 入力の検証（docs/design/detailed/rules.md#input-validation・docs/design/detailed/rules/admins.md#input）
 // 正しい入力なら { ok: true, value }（value はそろえた値）、違えば { ok: false, code }。
-// 引数が文字列であることは api/ が先に確かめる（INPUT_BODY。error-codes.md 3.1）
+// 引数が文字列であることは api/ が先に確かめる（INPUT_BODY。error-codes.md#input）
+import { DAY_MS, MINUTE_MS } from './time.js';
 
 // 全角の英数字と記号（U+FF01〜U+FF5E）を半角に直し、A〜Z を小文字にする。
 // ほかの文字（全角の空白 U+3000 を含む）は変えない。学籍番号の正規化（USR-4）にも使う
@@ -14,7 +15,7 @@ export function toHalfWidthLower(s) {
   return out;
 }
 
-// 管理者の ID（ADM-2、auth.md 5）。3〜32文字、a-z・0-9・-・_、先頭は a-z。前後の空白は除かない
+// 管理者の ID（ADM-2、auth.md#value-rules）。3〜32文字、a-z・0-9・-・_、先頭は a-z。前後の空白は除かない
 const LOGIN_ID_PATTERN = /^[a-z][a-z0-9_-]{2,31}$/;
 
 export function validateLoginId(s) {
@@ -32,7 +33,7 @@ export function validateName(s) {
   return validateDisplayText(s, MAX_NAME_LENGTH, 'INPUT_NAME');
 }
 
-// 機器の名前（MNG-1、rules.md 6.6）。手順は validateName と同じで、コードだけが違う。
+// 機器の名前（MNG-1、rules/devices.md#name）。手順は validateName と同じで、コードだけが違う。
 // 全角と半角、大文字と小文字はそろえない
 const MAX_DEVICE_NAME_LENGTH = 30;
 
@@ -50,7 +51,7 @@ function validateDisplayText(s, maxLength, code) {
   return { ok: true, value };
 }
 
-// 管理者のパスワード（SEC-3、auth.md 5）。15〜128文字、すべて U+0021〜U+007E。そろえない
+// 管理者のパスワード（SEC-3、auth.md#value-rules）。15〜128文字、すべて U+0021〜U+007E。そろえない
 const PASSWORD_PATTERN = /^[\x21-\x7e]{15,128}$/;
 
 export function validatePassword(s) {
@@ -58,8 +59,8 @@ export function validatePassword(s) {
   return { ok: true, value: s };
 }
 
-// 利用者の入力の検証（rules.md 6.4。USR-3〜USR-6）。
-// 利用者の入力（api.md 8.15）と、利用者の操作の API の識別の組（api.md 8.16）で使う
+// 利用者の入力の検証（rules/users.md#input。USR-3〜USR-6）。
+// 利用者の入力（api/me.md#endpoints）と、利用者の操作の API の識別の組（api/me.md#acting-user）で使う
 
 // 生徒か教員か（USR-3）。大文字・小文字はそろえない（画面が決まった値を送る）
 export function validateRole(s) {
@@ -79,7 +80,7 @@ export function validateStudentId(role, s) {
   return { ok: true, value };
 }
 
-// 期生（USR-6）。生徒は 1 以上の安全な整数。型の誤りもここで断る（error-codes.md 3.1）。
+// 期生（USR-6）。生徒は 1 以上の安全な整数。型の誤りもここで断る（error-codes.md#input）。
 // 教員は期生を持たないので、送られても見ずに null にする
 export function validateCohort(role, v) {
   if (role === 'teacher') return { ok: true, value: null };
@@ -87,14 +88,28 @@ export function validateCohort(role, v) {
   return { ok: true, value: v };
 }
 
-// 数値の変更の値（RSV-25。rules.md 6.17）。1以上の安全な整数。分の2つは、ミリ秒に直しても安全な整数であること。
-// 値が数値でないときは、この前の共4 で INPUT_BODY にする（api.md 8.42）
-const MINUTE_SETTING_KEYS = ['grace_minutes', 'max_length_minutes'];
+// 数値の変更の値（RSV-25。rules/settings.md#change）。1以上の安全な整数。分の2つと日の released_days は、
+// ミリ秒に直しても安全な整数であること。値が数値でないときは、この前の共4 で INPUT_BODY にする（api/settings.md#change）
+const UNIT_MS = { grace_minutes: MINUTE_MS, max_length_minutes: MINUTE_MS, released_days: DAY_MS };
 
 export function validateSettingValue(key, v) {
   if (!Number.isSafeInteger(v) || v < 1) return { ok: false, code: 'INPUT_SETTING_VALUE' };
-  if (MINUTE_SETTING_KEYS.includes(key) && !Number.isSafeInteger(v * 60000)) {
+  if (UNIT_MS[key] !== undefined && !Number.isSafeInteger(v * UNIT_MS[key])) {
     return { ok: false, code: 'INPUT_SETTING_VALUE' };
   }
   return { ok: true, value: v };
+}
+
+// 自己紹介（USR-11。rules/users.md#intro-input）。改行（CR LF・CR）を LF にそろえ、前後の空白（改行・全角の空白を含む）を除き、
+// その後で LF 以外の制御文字（Cc、U+2028、U+2029）と長さ（コードポイントで200まで）を確かめる。
+// 除いた後に空なら value を null にする（削除）
+const FORBIDDEN_IN_INTRO = /[\p{Cc}\u{2028}\u{2029}]/u;
+const MAX_INTRO_LENGTH = 200;
+
+export function validateIntro(s) {
+  const value = s.replace(/\r\n?/g, '\n').trim();
+  // LF は受け付けるので、LF を取り除いた文字列で制御文字を探す
+  if (FORBIDDEN_IN_INTRO.test(value.replaceAll('\n', ''))) return { ok: false, code: 'INPUT_INTRO' };
+  if ([...value].length > MAX_INTRO_LENGTH) return { ok: false, code: 'INPUT_INTRO' };
+  return { ok: true, value: value === '' ? null : value };
 }

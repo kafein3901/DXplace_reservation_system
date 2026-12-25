@@ -1,9 +1,9 @@
-// Worker の設定（docs/design/basic/testing-and-deploy.md 3・4、docs/design/detailed/api.md 3）
+// Worker の設定（docs/design/basic/testing-and-deploy.md#pinned-versions・docs/design/basic/testing-and-deploy.md#schema-changes、docs/design/detailed/api.md#worker-and-ledger）
 // 有料プランや従量課金を有効にする設定は入れない（PRE-2）
 {
   "name": "dxplace-reservation-system",
   "main": "src/index.js",
-  // 画面（public/）は静的ファイルの機能が返し、Worker を通らない（architecture.md 1・4）
+  // 画面（public/）は静的ファイルの機能が返し、Worker を通らない（architecture.md#components・architecture.md#code-layout）
   "assets": { "directory": "./public" },
   // 基盤の更新で動きが変わらないように固定する。上げるときはテストを通してから。
   // 2026-08-15 は最初に決めた日付。上げるのは別の作業にする
@@ -12,5 +12,16 @@
     "bindings": [{ "name": "LEDGER", "class_name": "Ledger" }]
   },
   // 無料プランでは SQLite を使う Durable Object だけが作れる
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Ledger"] }]
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Ledger"] }],
+  "env": {
+    // テスト用の Worker（testing-and-deploy.md#environments）。名前は wrangler が「上の名前-test」を付ける。
+    // main・assets・compatibility_date は上の値を引き継ぐ。
+    // durable_objects と migrations は引き継がれないので、上と同じものを書く
+    "test": {
+      "durable_objects": {
+        "bindings": [{ "name": "LEDGER", "class_name": "Ledger" }]
+      },
+      "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Ledger"] }]
+    }
+  }
 }

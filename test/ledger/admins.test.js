@@ -1,25 +1,25 @@
-// 管理者の画面からの管理者のアカウント（api.md 8.44〜8.48。ADM-2, ADM-1, RSV-23, RSV-21, LOG-2, LOG-4）。
+// 管理者の画面からの管理者のアカウント（api/admins.md。ADM-2, ADM-1, RSV-23, RSV-21, LOG-2, LOG-4）。
 // 時計は 10:00:30（nowMin = 10:00）
-import { env } from 'cloudflare:test';
 import { describe, expect, test } from 'vitest';
-import { buildRoutes } from '../../src/api/routes.js';
-import { PBKDF2_ITERATIONS, sha256 } from '../../src/lib/hash.js';
-import { ORIGIN, fixedClock, insertReservation, rows, withLedger } from './helpers.js';
-import { at, req, seed } from './reservation-helpers.js';
+import { PBKDF2_ITERATIONS } from '../../src/lib/hash.js';
+import {
+  PASSWORD,
+  allEvents,
+  codeOf,
+  countingRoutes,
+  createAdmin,
+  insertReservation,
+  loginAdmin,
+  maintReq,
+  req,
+  rows,
+  send as sendTo,
+  withLedger,
+} from './helpers.js';
+import { at, seed } from './reservation-helpers.js';
 
 const NOW_AT = at(10) + 30_000;
-const PASSWORD = 'Correct-Horse-Battery-01';
 const NEW_PASSWORD = 'Brand-New-Horse-Battery-09';
-
-// 速い計算の関数に差し替え、呼ばれた回数を数える（api.md 8.48「PBKDF2 は、断る要求では呼ばれない」）
-function countingRoutes() {
-  const derive = async (password, salt) => {
-    derive.calls += 1;
-    return sha256(`${password}:${[...salt].join(',')}`);
-  };
-  derive.calls = 0;
-  return { routes: buildRoutes({ derivePassword: derive }), derive };
-}
 
 const LIST = '/api/admin/admins';
 const resetPath = (id) => `/api/admin/admins/${id}/reset-password`;
@@ -30,40 +30,21 @@ const account = (loginId, displayName = '佐藤 花子', password = PASSWORD) =>
   password,
 });
 
-const codeOf = (result) => result.body.error?.code;
 const adminRows = (state) => rows(state, 'SELECT * FROM admins ORDER BY id');
-const allEvents = (state) => rows(state, 'SELECT * FROM events ORDER BY id');
 const eventsOf = (state, kind) => rows(state, 'SELECT * FROM events WHERE kind = ? ORDER BY id', kind);
-const cookieOf = (setCookie) => /^__Host-dxp_admin=([^;]*);/.exec(setCookie)[1];
 
 // 1つの台帳に、数える経路の表で要求を送る道具をまとめる
 function harness(ledger) {
   const { routes, derive } = countingRoutes();
-  async function send(request, time = NOW_AT) {
-    const response = await ledger.handle(request, fixedClock(time), routes);
-    return { status: response.status, body: await response.json(), setCookie: response.headers.get('Set-Cookie') };
-  }
-  // 保守用の API で管理者を作る
-  async function maintCreate(loginId, displayName = '田中 太郎') {
-    const result = await send(
-      new Request(`${ORIGIN}/api/maint/admins`, {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${env.MAINT_KEY}` },
-        body: JSON.stringify(account(loginId, displayName)),
-      }),
-    );
-    expect(result.status).toBe(200);
-    return result.body.data.id;
-  }
+  const send = (request, time = NOW_AT) => sendTo(ledger, request, { at: time, routes });
+  // 保守用の API で管理者を作り、番号を返す
+  const maintCreate = async (loginId, displayName) =>
+    (await createAdmin(ledger, loginId, { displayName, at: NOW_AT, routes })).id;
   async function login(loginId, password = PASSWORD) {
     return send(req('POST', '/api/admin/login', { body: { login_id: loginId, password } }));
   }
   // 認証して Cookie の値を返す
-  async function cookie(loginId, password = PASSWORD) {
-    const result = await login(loginId, password);
-    expect(result.status).toBe(200);
-    return cookieOf(result.setCookie);
-  }
+  const cookie = (loginId, password) => loginAdmin(ledger, loginId, { password, at: NOW_AT, routes });
   const me = (admin) => send(req('GET', '/api/admin/me', { admin }));
   const list = (admin, options = {}) => send(req('GET', LIST, { admin, ...options }));
   const create = (admin, payload, options = {}) => send(req('POST', LIST, { body: payload, admin, ...options }));
@@ -212,13 +193,7 @@ describe('ADM-2 パスワードの設定し直し（POST /api/admin/admins/{id}/
       expect(allEvents(state)).toHaveLength(eventCount);
       expect((await h.me(tanaka)).status).toBe(200);
 
-      const byMaint = await h.send(
-        new Request(`${ORIGIN}/api/maint/admins/1/reset-password`, {
-          method: 'POST',
-          headers: { Authorization: `Bearer ${env.MAINT_KEY}` },
-          body: JSON.stringify({ password: NEW_PASSWORD }),
-        }),
-      );
+      const byMaint = await h.send(maintReq('/api/maint/admins/1/reset-password', { password: NEW_PASSWORD }));
       expect(byMaint.status).toBe(200);
       expect(adminRows(state)[0].password_version).toBe(before.password_version + 1);
     });
@@ -341,11 +316,7 @@ describe('RSV-23 ほぼ同時の操作', () => {
       const h = harness(ledger);
       await h.maintCreate('tanaka');
       const tanaka = await h.cookie('tanaka');
-      const byMaint = new Request(`${ORIGIN}/api/maint/admins`, {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${env.MAINT_KEY}` },
-        body: JSON.stringify(account('sato')),
-      });
+      const byMaint = maintReq('/api/maint/admins', account('sato'));
       const results = await Promise.all([h.create(tanaka, account('sato')), h.send(byMaint)]);
       expect(results.map((r) => r.status).sort()).toEqual([200, 409]);
       expect(results.map(codeOf).filter(Boolean)).toEqual(['RULE_ADMIN_ID_DUPLICATE']);

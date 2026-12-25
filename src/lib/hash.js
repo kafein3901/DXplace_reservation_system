@@ -1,4 +1,4 @@
-// ハッシュとバイト列の比べ方（docs/design/detailed/rules.md 6.3、docs/design/basic/auth.md 4。SEC-4）
+// ハッシュとバイト列の比べ方（docs/design/detailed/rules/auth.md#auth-and-limits、docs/design/basic/auth.md#secret-storage。SEC-4）
 
 // 管理者のパスワードの PBKDF2 の反復回数（design-values.md。workerd の上限）
 export const PBKDF2_ITERATIONS = 100_000;
@@ -18,12 +18,12 @@ export function equalBytes(a, b) {
   return crypto.subtle.timingSafeEqual(x, y);
 }
 
-// 新しいソルト（ランダムな16バイト）。同期の関数で、判定が通った後に作る（api.md 3.3 の 2）
+// 新しいソルト（ランダムな16バイト）。同期の関数で、判定が通った後に作る（api.md#route-table の 2）
 export function newSalt() {
   return crypto.getRandomValues(new Uint8Array(16));
 }
 
-// 新しい証明の値とそのハッシュ（rules.md 6.3）。value はランダムな32バイトを base64url（= なし）にした43文字、
+// 新しい証明の値とそのハッシュ（rules/auth.md#auth-and-limits）。value はランダムな32バイトを base64url（= なし）にした43文字、
 // hash は value の UTF-8 のバイト列の SHA-256。value は isTokenFormat を必ず通る
 export async function newToken() {
   const bytes = crypto.getRandomValues(new Uint8Array(32));

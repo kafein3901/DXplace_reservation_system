@@ -1,4 +1,4 @@
-// 自動の変化の反映と書き込み（api.md 3.5・7）。テスト用の経路で、各 API と同じ形に transactionSync の中で反映する
+// 自動の変化の反映と書き込み（api.md#auto-transition-writes・api.md#test-points）。テスト用の経路で、各 API と同じ形に transactionSync の中で反映する
 import { describe, expect, test } from 'vitest';
 import { applyAutoTransitions } from '../../src/api/auto.js';
 import { ok, refuse } from '../../src/api/respond.js';

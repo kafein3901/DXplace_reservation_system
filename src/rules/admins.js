@@ -1,4 +1,4 @@
-// 管理者の作成・パスワードの設定し直し・削除（docs/design/detailed/rules.md 6.1。ADM-2）
+// 管理者の作成・パスワードの設定し直し・削除（docs/design/detailed/rules/admins.md#decisions-on-admins。ADM-2）
 // 段 1（入力の形式）は api/ が lib/validate.js で先に確かめる
 
 // 段 8：そろえた後の ID で引いた行（削除した行も含む）があれば断る。
