@@ -2,7 +2,7 @@
 
 - 関係する要件：PRE-2, PRE-4, PRE-5, PRE-9, PRE-11, USR-1, SEC-3, SEC-4, SEC-5, RSV-23, RSV-24, LOG-6, NFR-2, NFR-3, NFR-4, NFR-5, FUT-1〜FUT-8, OPN-1
 
-## 決定
+## 決定 {#decisions}
 
 Cloudflare Workers の無料プラン（Workers Free）を使う。支払い方法（カード）は登録しない。
 
@@ -10,16 +10,16 @@ Cloudflare Workers の無料プラン（Workers Free）を使う。支払い方�
 |---|---|
 | サーバの処理 | Workers（JavaScript） |
 | 画面 | Workers が配る静的ファイル（HTML / CSS / JavaScript） |
-| データと排他 | Durable Objects（SQLite）。すべてのデータをここに置く（実測の結果 1） |
+| データと排他 | Durable Objects（SQLite）。すべてのデータをここに置く（#data-store） |
 | 定期処理 | Cron Triggers（FUT-3 の控えなど。v0.1.0 では作らない） |
 | テストとデプロイ | Vitest（`@cloudflare/vitest-plugin`）、wrangler、GitHub Actions |
 
-## 前提
+## 前提 {#premises}
 
 - 学校のアカウント（PRE-11）は未定。メールアドレスで外部サービスに登録できることだけを前提にする。
 - GitHub（コードの置き場所と CI）は PRE-11 の対象外とする。この構成では GitHub が止まっても稼働中のシステムは止まらない（デプロイができなくなるだけ）。コードの原本とデプロイの経路が生徒のアカウントにあることは承知のうえとする。
 
-## 要件ごとの満たし方
+## 要件ごとの満たし方 {#by-requirement}
 
 | 要件 | 満たし方 |
 |---|---|
@@ -32,10 +32,10 @@ Cloudflare Workers の無料プラン（Workers Free）を使う。支払い方�
 | RSV-23 | 予約台帳を1つの Durable Object に置き、書き込みを順に処理する。DO の SQLite は同期 API なので、読む→確かめる→書くの間に他の処理が割り込まない |
 | SEC-2 | `*.workers.dev` は HTTPS のみ |
 | SEC-3 | 試行の回数をサーバ側で数える（接続元 IP は `CF-Connecting-IP` で取れる）。値は別の設計文書で定める |
-| SEC-4 | 管理者のパスワードと共有された情報は PBKDF2-SHA256（Web Crypto）でハッシュ化する。反復回数は実測で決めた（実測の結果 2）。なお、共有された情報は台帳が作るランダムな値に変えたので、SHA-256 にした（auth.md 4）。PBKDF2 は管理者のパスワードだけに使う |
+| SEC-4 | 管理者のパスワードと共有された情報は PBKDF2-SHA256（Web Crypto）でハッシュ化する。反復回数は実測で決めた（#pbkdf2-iterations）。なお、共有された情報は台帳が作るランダムな値に変えたので、SHA-256 にした（auth.md#secret-storage）。PBKDF2 は管理者のパスワードだけに使う |
 | SEC-5 | Cloudflare の DDoS 対策の範囲で守る。超えたら停止を受け入れる |
-| LOG-6 / FUT-4 | 記録は SQL で絞り込める表として持つ。管理画面の Data Studio で読めて、SQL も実行できる（実測の結果 1） |
-| NFR-2 | 起動の遅れがほぼない。校内の回線から届き、応答は1秒前後に収まる。ただし応答する拠点は日本ではなく米国だった（実測の結果 3） |
+| LOG-6 / FUT-4 | 記録は SQL で絞り込める表として持つ。管理画面の Data Studio で読めて、SQL も実行できる（#data-store） |
+| NFR-2 | 起動の遅れがほぼない。校内の回線から届き、応答は1秒前後に収まる。ただし応答する拠点は日本ではなく米国だった（#school-network） |
 | NFR-3 | 無料枠は1日10万リクエスト。想定（予約20件/日、同時20人）の10倍でも十分収まる。5年分のデータ量は別の設計文書で見積もる |
 | NFR-4 | GitHub Actions でテストを実行し、通ったときだけ wrangler でデプロイする |
 | FUT-1 | 停止中の表示は、静的ファイルの側で API のエラーを検知して出せる（停止中でも静的ファイルは配れるかは、公開前に確かめる） |
@@ -44,7 +44,7 @@ Cloudflare Workers の無料プラン（Workers Free）を使う。支払い方�
 | FUT-6 / FUT-7 | サーバ側の判定で、書き込める人を分ければよい。基盤の制約はない |
 | FUT-8 | R2 は支払い方法の登録を求められる可能性があり、PRE-2 の「超えたら止まる」を保証できないので使わない。縮小した画像を D1 か KV に保存する（1件あたりの大きさに制約がつく） |
 
-## 不採用にした案
+## 不採用にした案 {#rejected}
 
 | 案 | 理由 |
 |---|---|
@@ -53,17 +53,17 @@ Cloudflare Workers の無料プラン（Workers Free）を使う。支払い方�
 | Firebase | サーバ側の処理（Cloud Functions）に従量課金の Blaze プランが要る（PRE-2） |
 | Vercel / Netlify + 外部 DB | サービスが2つ以上に分かれ、PRE-11 で管理するアカウントが増える。Hobby プランは非商用の条件がある |
 
-## 残るリスク
+## 残るリスク {#risks}
 
-- PBKDF2 の反復回数が推奨値に届かない。workerd の PBKDF2 は10万回が上限で、推奨値（60万回）まで上げられない。管理者のパスワードの条件（SEC-3）を厳しくして補う（auth.md 4, 5）。
-- Worker の CPU 時間は1リクエスト10msまで。台帳（DO）の中は1回の呼び出しで30秒なので、重い処理は台帳の中で行い、Worker 側ではしない（実測の結果 2）。
-- 応答する拠点が日本ではない。無料プランでは、日本からの通信が米国の拠点に回された（実測の結果 3）。いまの速さで NFR-2 は満たせるが、拠点の割り当ては Cloudflare が決めるので、変わりうる。
+- PBKDF2 の反復回数が推奨値に届かない。workerd の PBKDF2 は10万回が上限で、推奨値（60万回）まで上げられない。管理者のパスワードの条件（SEC-3）を厳しくして補う（auth.md#secret-storage, auth.md#value-rules）。
+- Worker の CPU 時間は1リクエスト10msまで。台帳（DO）の中は1回の呼び出しで30秒なので、重い処理は台帳の中で行い、Worker 側ではしない（#pbkdf2-iterations）。
+- 応答する拠点が日本ではない。無料プランでは、日本からの通信が米国の拠点に回された（#school-network）。いまの速さで NFR-2 は満たせるが、拠点の割り当ては Cloudflare が決めるので、変わりうる。
 - 上限を超えたら日本時間9時まで止まる。その間は PRE-10 で運用する。
 - Durable Object は Cloudflare でしか使えない。乗り換えるときは、予約台帳の部分の書き直しが要る。ルールの判定は DO に依存しない純粋な関数として分けておき、影響を小さくする。
-- 校内のフィルタが変わる可能性がある。いまは `*.workers.dev` に届くが、学校がフィルタを変えると使えなくなる（実測の結果 3）。
+- 校内のフィルタが変わる可能性がある。いまは `*.workers.dev` に届くが、学校がフィルタを変えると使えなくなる（#school-network）。
 - 無料枠の数値は変わりうる。2026-11 時点の公式ページの値による。
 
-## 追加するツール
+## 追加するツール {#added-tools}
 
 | ツール | 理由 | 代わりの案 |
 |---|---|---|
@@ -73,17 +73,17 @@ Cloudflare Workers の無料プラン（Workers Free）を使う。支払い方�
 
 `@cloudflare/vitest-plugin` は、もとは `@cloudflare/vitest-pool-workers` という名前だった。前の名前のほうは非推奨になり、更新が止まった。依存のパッケージ（`undici`・`zod`）に `npm audit` の指摘も残っていたので、新しい名前のほうへ移した。使い方（`cloudflareTest`、`cloudflare:test` の `runInDurableObject`）は変わらない。
 
-## 実測の結果
+## 実測の結果 {#measurements}
 
 2026-11-17〜18 に測った。使ったのは開発者の個人の Cloudflare アカウント（無料プラン、カードなし）で、そこに使い捨ての Worker（`spike/`。コミットしない）を置いた。本番は学校のアカウント（PRE-11）に作るので、測ったアカウントとは別になる。CPU 時間は `wrangler tail` の `cpuTime` で見た。
 
-### 1. データの置き場所 → DO の SQLite にすべて置く
+### データの置き場所 → DO の SQLite にすべて置く {#data-store}
 
 管理画面（Durable Objects → 名前空間 →「Data Studio」）で、DO の SQLite の表を読めて、SQL も実行できた。LOG-6 の確認ができるので、D1 は使わない。名前空間の画面には、使っている容量も出る。
 
-1つの DO あたりの容量の上限は、管理画面に出ない。公式ページの記載は食い違ったまま（表は10GB、FAQ は無料プランで1GB）なので、1GB として扱う（logging.md 5）。
+1つの DO あたりの容量の上限は、管理画面に出ない。公式ページの記載は食い違ったまま（表は10GB、FAQ は無料プランで1GB）なので、1GB として扱う（logging.md#free-plan-limits）。
 
-### 2. PBKDF2 の反復回数 → 100,000回
+### PBKDF2 の反復回数 → 100,000回 {#pbkdf2-iterations}
 
 | 反復回数 | DO の中の CPU 時間（中央値 / 最大） | Worker の中（中央値 / 最大） |
 |---|---|---|
@@ -93,12 +93,12 @@ Cloudflare Workers の無料プラン（Workers Free）を使う。支払い方�
 | 100,000 | 30 / 44 ms | 19 / 46 ms |
 
 - 10万回を20回繰り返して CPU を約0.5秒使っても、DO・Worker のどちらでも止められなかった。公式ページでは、DO の CPU の上限は1回の呼び出しで30秒。Worker の無料プランは10msで、「たまに超えるのは許すが、超え続けると止める」とある。
-- 台帳（DO）の中で計算する（auth.md 4）ので、10msの制限は当てはまらない。反復回数は、workerd の上限の100,000回にする。ログイン1回の CPU は約30ms（最大44ms）。
+- 台帳（DO）の中で計算する（auth.md#secret-storage）ので、10msの制限は当てはまらない。反復回数は、workerd の上限の100,000回にする。ログイン1回の CPU は約30ms（最大44ms）。
 - 採らなかった案
   - 10万回にして、パスワードの条件を緩める（12文字以上）：反復を上げた効き目をほとんど打ち消す。
   - 1万回のまま：回数を下げる理由だった「CPU 10ms」が、台帳の中では当てはまらない。
 
-### 3. 校内からの到達性と応答時間 → 届く
+### 校内からの到達性と応答時間 → 届く {#school-network}
 
 校内の回線の PC から測った（各20回、失敗は0回）。
 
@@ -111,7 +111,7 @@ Cloudflare Workers の無料プラン（Workers Free）を使う。支払い方�
 - 応答した拠点は米国（`colo=LAX`・`SJC`・`SEA`）だった。接続元は日本（`loc=JP`）と判定されている。比べると、`www.cloudflare.com` には大阪（`KIX`）が応答した。それでも、NFR-2 の2〜3秒には十分な余裕がある。
 - 手持ちのスマートフォンは、学校のルールで校内の回線に接続できないので、測っていない（NFR-2 の確かめ方は docs/progress.md）。
 
-### 4. OPN-1 → 24時間
+### OPN-1 → 24時間 {#idle-time}
 
 使われなかった時間を空けてから、最初の1回と、すぐ後の2回目を測った（校内の回線の PC から。2回目は、1回目で済ませた接続の準備を使い回す）。
 
@@ -131,7 +131,7 @@ Cloudflare Workers の無料プラン（Workers Free）を使う。支払い方�
 - 採らなかった案：10分・1時間。確かめやすいが、実測では遅れが見えないのに基準を緩める理由を説明できない。
 - たまった変化を反映する重さは、本物の台帳ができてから、長い休みの後を想定して測る（下の「まだ確かめていないこと」）。
 
-### まだ確かめていないこと
+### まだ確かめていないこと {#unmeasured}
 
 - 1日の上限を超えて止まっている間も、静的ファイルが配られるか（FUT-1）。
 - 長い休みの後の最初のリクエストで、たまった自動の変化をまとめて反映する重さ。本物の台帳ができてから測る。台帳の中なので、上限は30秒。
@@ -139,7 +139,7 @@ Cloudflare Workers の無料プラン（Workers Free）を使う。支払い方�
 
 `spike/` はリポジトリに含めていない。入口は `/ping`、`/pbkdf2?iter=N`、`/do`、`/do-pbkdf2` の4つ。ほかに、使われなかった時間を空けて測るスクリプト（`idle.js`）がある。
 
-## 参照した情報
+## 参照した情報 {#sources}
 
 - Workers limits: https://developers.cloudflare.com/workers/platform/limits
 - D1 pricing: https://developers.cloudflare.com/d1/platform/pricing/

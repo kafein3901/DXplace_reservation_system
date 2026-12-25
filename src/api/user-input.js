@@ -1,4 +1,4 @@
-// 識別の組を受け取る利用者の API に共通の流れ（docs/design/detailed/api.md 8.15.1・8.16。USR-3, USR-4）
+// 識別の組を受け取る利用者の API に共通の流れ（docs/design/detailed/api/me.md#common・docs/design/detailed/api/me.md#acting-user。USR-3, USR-4）
 import { withAutoTransitions } from './auto.js';
 import { refuse, respond } from './respond.js';
 import { hasStringFields } from '../lib/body.js';

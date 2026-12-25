@@ -1,4 +1,4 @@
-// 予約状況・確保（api.md 8.24〜8.26）
+// 予約状況・確保（api/reservations.md）
 import { describe, expect, test } from 'vitest';
 import { SQL_DAY_RESERVATIONS } from '../../src/store/reservations.js';
 import { T10, codeOf, insertReservation, req, rows, send, setup, withLedger } from './helpers.js';

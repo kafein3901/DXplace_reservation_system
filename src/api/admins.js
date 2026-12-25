@@ -1,4 +1,4 @@
-// 管理者の画面からの管理者のアカウント（docs/design/detailed/api.md 8.44〜8.47。ADM-2, LOG-2, LOG-4）
+// 管理者の画面からの管理者のアカウント（docs/design/detailed/api/admins.md。ADM-2, LOG-2, LOG-4）
 import { adminData, createAdminAccount, recordAdminAccount, resetAdminAccountPassword } from './admin-accounts.js';
 import { withAutoTransitions } from './auto.js';
 import { ok, refuse } from './respond.js';
@@ -6,22 +6,22 @@ import { clearAdminCookie } from '../lib/cookie.js';
 import { checkAdminDelete } from '../rules/admins.js';
 import { findAdminById, listActiveAdmins, markAdminDeleted } from '../store/admins.js';
 
-// GET /api/admin/admins（api.md 8.44）。削除していない管理者を番号の順に。自分の行の印は入れない
+// GET /api/admin/admins（api/admins.md#list）。削除していない管理者を番号の順に。自分の行の印は入れない
 export function listAdmins(context) {
   return ok({ admins: withAutoTransitions(context, listActiveAdmins).map(adminData) });
 }
 
-// POST /api/admin/admins（api.md 8.45）。作った管理者の証明は作らない
+// POST /api/admin/admins（api/admins.md#create）。作った管理者の証明は作らない
 export function createAdminByAdmin(context, derivePassword) {
   return createAdminAccount(context, derivePassword, context.auth.admin);
 }
 
-// POST /api/admin/admins/{id}/reset-password（api.md 8.46）。自分自身は RULE_ADMIN_SELF_RESET
+// POST /api/admin/admins/{id}/reset-password（api/admins.md#reset-password）。自分自身は RULE_ADMIN_SELF_RESET
 export function resetAdminPasswordByAdmin(context, derivePassword) {
   return resetAdminAccountPassword(context, derivePassword, context.auth.admin);
 }
 
-// POST /api/admin/admins/{id}/delete（api.md 8.47）。行は消さず deleted_at を入れる（LOG-2）
+// POST /api/admin/admins/{id}/delete（api/admins.md#delete）。行は消さず deleted_at を入れる（LOG-2）
 export function deleteAdmin(context) {
   const { params, auth, now } = context;
   const result = withAutoTransitions(context, (sql) => {

@@ -1,27 +1,27 @@
 # 機器の API
 
-節の番号は [api.md](../api.md) の続きの番号で、文書の名前を付けない番号の参照は api.md の節を指す。8.x がどの文書にあるかは api.md 8 の表で引く。すべての API に共通のことは api.md にある。
+すべての API に共通のことは api.md にある。
 
-## 8.18 `GET /api/admin/devices`（機器の一覧。MNG-1）
+## `GET /api/admin/devices`（機器の一覧。MNG-1） {#admin-list}
 
 管理者の画面で、機器の管理と予約の管理（MNG-3）の選択肢に使う。経路の表では、認証の種類は「管理者」、包むかは「包まない」。
 
-処理：準備（8.5 の 1）→ `clock()` → 共3（8.5 の 2）→ `transactionSync` の中で自動の変化を反映し、store が削除していない機器を番号の順に引く → 成功を返す（`Set-Cookie` で期限を延ばす。8.5）。
+処理：準備（api/admin-auth.md#proof の 1）→ `clock()` → 共3（api/admin-auth.md#proof の 2）→ `transactionSync` の中で自動の変化を反映し、store が削除していない機器を番号の順に引く → 成功を返す（`Set-Cookie` で期限を延ばす。api/admin-auth.md#proof）。
 
 応答の `data`：
 
 | 項目 | 内容 |
 |---|---|
-| `devices` | 削除していない機器の配列。番号の順（作った順。機器の順番は10章で除かれている）。1つは `{ id, name }` |
+| `devices` | 削除していない機器の配列。番号の順（作った順。機器の順番はrequirements.md#out-of-scope で除かれている）。1つは `{ id, name }` |
 
 - 削除した機器は出さない。削除した機器の名前は記録（`events`）と `devices` の行に残る（LOG-2）。
 - 機器が1つもなければ空の配列。
 
 返しうるコード（確かめる順）：`NOT_FOUND_API` → `AUTH_REQUIRED` → `AUTH_REVOKED`。`GET` なので `Origin` と本文は確かめない。
 
-記録：読むだけなので書かない。反映した自動の変化は記録する（logging.md 2）。
+記録：読むだけなので書かない。反映した自動の変化は記録する（logging.md#events）。
 
-## 8.19 `POST /api/admin/devices`（機器の追加。MNG-1, LOG-4）
+## `POST /api/admin/devices`（機器の追加。MNG-1, LOG-4） {#create}
 
 経路の表では、認証の種類は「管理者」、包むかは「包まない」。
 
@@ -29,24 +29,24 @@
 
 | 項目 | 型 | 省略 | 内容 |
 |---|---|---|---|
-| `name` | 文字列 | できない | 機器の名前。前後の空白を除いて保存する（rules.md 6.6） |
+| `name` | 文字列 | できない | 機器の名前。前後の空白を除いて保存する（rules/devices.md#name） |
 
 処理：
 
-1. 準備：本文を読む。管理者の Cookie の値のハッシュを求める（8.5 の 1）。
+1. 準備：本文を読む。管理者の Cookie の値のハッシュを求める（api/admin-auth.md#proof の 1）。
 2. `clock()` で現在時刻を取る。
-3. 共2（`Origin`）→ 共3（8.5 の 2）→ 共4（本文が JSON のオブジェクトで、`name` が文字列であること）。
-4. 段 1：`validateDeviceName`（rules.md 6.6）。
+3. 共2（`Origin`）→ 共3（api/admin-auth.md#proof の 2）→ 共4（本文が JSON のオブジェクトで、`name` が文字列であること）。
+4. 段 1：`validateDeviceName`（rules/devices.md#name）。
 5. `transactionSync` の中で：
-   1. 自動の変化を反映する（rules.md 5）。
+   1. 自動の変化を反映する（rules.md#auto-transitions）。
    2. store が、削除していない機器から、前後の空白を除いた名前と完全に一致する行を引く（なければ `null`）。
-   3. `checkDeviceCreate(行)`（rules.md 6.7）。断られたら、そのコードを返す（反映した自動の変化は残る）。
+   3. `checkDeviceCreate(行)`（rules/devices.md#create-rename-delete）。断られたら、そのコードを返す（反映した自動の変化は残る）。
    4. `devices` に1行足し（`created_at` は 2 の時刻、`deleted_at` は `NULL`）、記録を書く。
 6. 成功を返す（`Set-Cookie` で期限を延ばす）。
 
-- 段 1 で断るときは何も書かない。自動の変化も反映しない（8.15.1 と同じ）。
-- 段 2・段 8 で断るときも、反映した自動の変化は残す。反映は操作と関係なく正しい変化で、取り消す理由がない。断るのは戻り値で行い、例外を投げないので `transactionSync` は取り消されない（rules.md 1.1）。8.20・8.21 も同じ。
-- ほぼ同時の追加（RSV-23）では、3 の後から 5 の終わりまでに `await` がないので、同じ名前を2つ同時に送ると、後の要求は先の行を見て `RULE_DEVICE_NAME_DUPLICATE` になる。`devices_name_current`（schema.md 2.2）は最後の守りで、判定とコードは rules が持つ。
+- 段 1 で断るときは何も書かない。自動の変化も反映しない（api/me.md#common と同じ）。
+- 段 2・段 8 で断るときも、反映した自動の変化は残す。反映は操作と関係なく正しい変化で、取り消す理由がない。断るのは戻り値で行い、例外を投げないので `transactionSync` は取り消されない（rules.md#return-value）。#rename・#delete も同じ。
+- ほぼ同時の追加（RSV-23）では、3 の後から 5 の終わりまでに `await` がないので、同じ名前を2つ同時に送ると、後の要求は先の行を見て `RULE_DEVICE_NAME_DUPLICATE` になる。`devices_name_current`（schema.md#devices）は最後の守りで、判定とコードは rules が持つ。
 
 応答の `data`：
 
@@ -68,33 +68,33 @@
 
 記録（`events`。LOG-4）：`at` は 2 の時刻、`actor_kind = 'admin'`、`actor_admin_id` は操作した管理者の番号、`kind = 'device_created'`、`device_id` は足した機器の番号、ほかの番号の列は `NULL`、`detail` は `{"name": …}`。
 
-## 8.20 `POST /api/admin/devices/{id}/rename`（機器の名前の変更。MNG-1, LOG-4）
+## `POST /api/admin/devices/{id}/rename`（機器の名前の変更。MNG-1, LOG-4） {#rename}
 
 経路の表では、認証の種類は「管理者」、包むかは「包まない」。
 
-要求の本文：8.19 と同じ（`name`）。
+要求の本文：#create と同じ（`name`）。
 
-処理は 8.19 と同じ流れで、5 が次のようになる。
+処理は #create と同じ流れで、5 が次のようになる。
 
 1. 自動の変化を反映する。
-2. store が `{id}` の機器の行を削除した行も含めて引き（なければ `null`）、あわせて 8.19 の 5.2 と同じく同じ名前の行を引く。
-3. `checkDeviceRename(機器, 同じ名前の行, 新しい名前)`（rules.md 6.7）。断られたら、そのコードを返す。
+2. store が `{id}` の機器の行を削除した行も含めて引き（なければ `null`）、あわせて #create の手順 5.2 と同じく同じ名前の行を引く。
+3. `checkDeviceRename(機器, 同じ名前の行, 新しい名前)`（rules/devices.md#create-rename-delete）。断られたら、そのコードを返す。
 4. `action` が `rename` なら、その行の `name` を上書きし、記録を書く。`unchanged` なら何も書かない。
 
 - 名前は行を上書きし、前の名前は記録に残す。予約や記録には機器の現在の名前を出す（MNG-1）ので、予約の側に名前を写さない。表示する API は `devices.name` を引く。
 - 削除した機器の名前は変えられない。`NOT_FOUND_DEVICE` で断る。削除した機器の名前は、削除の時点の名前のまま残る（MNG-1）。
 
-応答の `data`：8.19 と同じ（`id`・`name`）。`unchanged` でも同じ形で返す。
+応答の `data`：#create と同じ（`id`・`name`）。`unchanged` でも同じ形で返す。
 
 返しうるコード（確かめる順）：`NOT_FOUND_API`（`{id}` が正の整数の形でないときも）→ `AUTH_ORIGIN` → `AUTH_REQUIRED`・`AUTH_REVOKED` → `INPUT_BODY` → `INPUT_DEVICE_NAME`（段 1）→ `NOT_FOUND_DEVICE`（段 2。ない、または削除済み）→ `RULE_DEVICE_NAME_DUPLICATE`（段 8）。
 
-記録：`rename` のときだけ、8.19 と同じ形で `kind = 'device_renamed'`、`device_id` は対象の機器、`detail` は `{"before": {"name": …}, "after": {"name": …}}`（8.15 の `user_renamed` と形をそろえる）。
+記録：`rename` のときだけ、#create と同じ形で `kind = 'device_renamed'`、`device_id` は対象の機器、`detail` は `{"before": {"name": …}, "after": {"name": …}}`（api/me.md#endpoints の `user_renamed` と形をそろえる）。
 
-## 8.21 `POST /api/admin/devices/{id}/delete`（機器の削除。MNG-1, MNG-2, LOG-2, LOG-3, LOG-4）
+## `POST /api/admin/devices/{id}/delete`（機器の削除。MNG-1, MNG-2, LOG-2, LOG-3, LOG-4） {#delete}
 
 経路の表では、認証の種類は「管理者」、包むかは「包まない」。
 
-要求の本文：項目なし。画面は `{}` を送る（8.7 と同じ）。
+要求の本文：項目なし。画面は `{}` を送る（api/admin-auth.md#logout と同じ）。
 
 処理：
 
@@ -103,20 +103,20 @@
 3. 共2 → 共3 → 共4。段 1 に当たるものはない。
 4. `transactionSync` の中で：
    1. 自動の変化を反映する。
-   2. store が `{id}` の機器の行を削除した行も含めて引き（なければ `null`）、その機器の予約済・利用中の予約を全件引く（`reservations_device_status`。schema.md 3）。
-   3. `checkDeviceDelete(機器, 予約の一覧)`（rules.md 6.7）。断られたら、そのコードを返す。
+   2. store が `{id}` の機器の行を削除した行も含めて引き（なければ `null`）、その機器の予約済・利用中の予約を全件引く（`reservations_device_status`。schema.md#indexes）。
+   3. `checkDeviceDelete(機器, 予約の一覧)`（rules/devices.md#create-rename-delete）。断られたら、そのコードを返す。
    4. 機器の `deleted_at` に 2 の時刻を書き、記録 `device_deleted` を書く。
-   5. `cancel` の予約を番号の順に1件ずつ、`status = 'admin_cancelled'`・`cause = 'device_deleted'`・`released_at` を 2 の時刻（記録の `at` と同じ。schema.md 2.3）にし、1件ごとに記録 `reservation_status` を書く。
+   5. `cancel` の予約を番号の順に1件ずつ、`status = 'admin_cancelled'`・`cause = 'device_deleted'`・`released_at` を 2 の時刻（記録の `at` と同じ。schema.md#reservations）にし、1件ごとに記録 `reservation_status` を書く。
 5. 成功を返す。
 
-- 利用中があれば何も変えない（MNG-2）。4.3 で断るので、予約済の予約も取り消されない。
+- 利用中があれば何も変えない（MNG-2）。手順 4.3 で断るので、予約済の予約も取り消されない。
 - 判定と書き込みを分けない（RSV-23）。4 の中に `await` がないので、削除と同時に送られた確保・予約なしの利用・利用開始は、削除の前か後のどちらかに処理される。前なら削除の判定に入り（利用中なら断る、予約済なら取り消す）、後なら機器が削除済みとして断られる（予約の操作の設計で `NOT_FOUND_DEVICE` を返す）。
-- 自動の変化を先に反映する（RSV-22）。終了時刻が `nowMin` 以下の利用中は 4.1 で終了になるので、削除を妨げない。猶予を過ぎた予約済は無断不使用になり、管理者による取消にはならない。
+- 自動の変化を先に反映する（RSV-22）。終了時刻が `nowMin` 以下の利用中は手順 4.1 で終了になるので、削除を妨げない。猶予を過ぎた予約済は無断不使用になり、管理者による取消にはならない。
 - 時刻は秒を切り捨てない（TIM-5）。`deleted_at` と記録の `at` は 2 の時刻のまま。取消は時間帯の境界を決めないので、予約の `start_at`・`end_at` は変えない。
-- 取り消した件数は返さない。影響範囲の事前表示は10章で除かれており、後から示すことも要件にない。取り消したことは記録に残る。
+- 取り消した件数は返さない。影響範囲の事前表示はrequirements.md#out-of-scope で除かれており、後から示すことも要件にない。取り消したことは記録に残る。
 - 行は消さない（LOG-2）。機器・予約とも状態の列を書き換えるだけ。
 
-応答の `data`：8.19 と同じ（`id`・`name`。`name` は削除の時点の名前）。
+応答の `data`：#create と同じ（`id`・`name`。`name` は削除の時点の名前）。
 
 返しうるコード（確かめる順）：`NOT_FOUND_API` → `AUTH_ORIGIN` → `AUTH_REQUIRED`・`AUTH_REVOKED` → `INPUT_BODY` → `NOT_FOUND_DEVICE`（段 2。ない、またはすでに削除済み）→ `RULE_DEVICE_IN_USE`（段 8）。
 
@@ -127,49 +127,49 @@
 | 機器の削除 | `device_deleted` | `device_id` | `{"name": 削除の時点の名前}` |
 | 予約済の取消（1件ごと） | `reservation_status` | `reservation_id`・`device_id`・`user_id`（その予約の値） | `{"from": "reserved", "to": "admin_cancelled", "cause": "device_deleted"}` |
 
-## 8.22 `GET /api/devices`（利用者の機器の一覧・空きの一覧。VIW-1, VIW-4, RSV-20）
+## `GET /api/devices`（利用者の機器の一覧・空きの一覧。VIW-1, VIW-4, RSV-20） {#user-list}
 
-利用者の画面で、空きの一覧と、予約状況・確保・予約なしの利用の機器の選択肢に使う。経路の表では、認証の種類は「利用者」、包むかは「包まない」。識別の組は受け取らない（見るだけで、利用者として操作しない。screens-and-api.md 5 の予約状況と同じ考え方）。
+利用者の画面で、空きの一覧と、予約状況・確保・予約なしの利用の機器の選択肢に使う。経路の表では、認証の種類は「利用者」、包むかは「包まない」。識別の組は受け取らない（見るだけで、利用者として操作しない。screens-and-api.md#api-list の予約状況と同じ考え方）。
 
 処理：
 
-1. 準備（8.12 の 1）。
+1. 準備（api/session.md#proof の 1）。
 2. `clock()` で現在時刻を取り、`nowMin = floorMinute(now)`。
-3. 共3（8.12 の 2）。`GET` なので共2・共4 はない。段 1 に当たるものはない。
+3. 共3（api/session.md#proof の 2）。`GET` なので共2・共4 はない。段 1 に当たるものはない。
 4. `transactionSync` の中で：
-   1. 自動の変化を反映する（rules.md 5）。
-   2. store が引く：削除していない機器（番号の順）、数値の履歴の全件、確保中の予約の全件（全機器。`status IN ('reserved', 'in_use')`。`reservations_status_start`。schema.md 3）。
-   3. 機器ごとに、その機器の `device_id` を持つ予約を分け、`deviceState(その機器の予約, nowMin, 履歴)`（rules.md 6.20）を呼ぶ。
-5. 成功を返す（`Set-Cookie` で期限を延ばす。8.12）。
+   1. 自動の変化を反映する（rules.md#auto-transitions）。
+   2. store が引く：削除していない機器（番号の順）、数値の履歴の全件、確保中の予約の全件（全機器。`status IN ('reserved', 'in_use')`。`reservations_status_start`。schema.md#indexes）。
+   3. 機器ごとに、その機器の `device_id` を持つ予約を分け、`deviceState(その機器の予約, nowMin, 履歴)`（rules/view.md#free-devices）を呼ぶ。
+5. 成功を返す（`Set-Cookie` で期限を延ばす。api/session.md#proof）。
 
 応答の `data`：
 
 | 項目 | 内容 |
 |---|---|
-| `devices` | 削除していない機器の配列。番号の順（作った順。機器の順番は10章で除かれている）。1つは下の表 |
-| `now` | 台帳の現在時刻（`formatDateTime(nowMin)`。8.24 と同じ） |
+| `devices` | 削除していない機器の配列。番号の順（作った順。機器の順番はrequirements.md#out-of-scope で除かれている）。1つは下の表 |
+| `now` | 台帳の現在時刻（`formatDateTime(nowMin)`。api/reservations.md#day と同じ） |
 
 `devices` の1つ：
 
 | 項目 | 内容 |
 |---|---|
-| `id`・`name` | 機器の番号と現在の名前（8.18 と同じ） |
-| `state` | `free`（空いている）・`reserved`（現在時刻を含む予約済の予約がある。猶予のうち）・`in_use`（現在時刻を含む利用中の予約がある）のどれか（rules.md 6.20） |
+| `id`・`name` | 機器の番号と現在の名前（#admin-list と同じ） |
+| `state` | `free`（空いている）・`reserved`（現在時刻を含む予約済の予約がある。猶予のうち）・`in_use`（現在時刻を含む利用中の予約がある）のどれか（rules/view.md#free-devices） |
 | `until` | いつまでか（`formatDateTime` の値）。`free` は次の確保の開始時刻で、なければ `null`。`reserved` は猶予の終わりと終了時刻のうち早いほう、`in_use` は終了時刻 |
 
-- `now` を返す。予約状況（8.24）は `date` を送らないと呼べないが、`now` はその応答で初めて得られる。画面は予約状況を出す前に必ずこの一覧を呼ぶので、ここで今日の日を決め、端末の時計を読まずに済む（TIM-1、screens.md 2.8）。空きの一覧でも、`until` が今日かどうか（日付を付けるか）を `now` から決める（screens.md 3.8）。管理者の一覧（8.18）には足さない（管理者の画面は日を使わない）。
-- 空きの一覧のための API を別に作らない（screens-and-api.md 5）。画面は予約状況を出す前にもこの一覧を呼ぶので、要求の数が増えない（NFR-2）。
-- だれが使っているかは返さない。空きの一覧には出さないため（screens-and-api.md 2）。利用者の番号・名前・学籍番号は入れない（VIW-2）。
-- 猶予の終わりは rules の1つの関数で求める（rules.md 5.1.1 の `graceEndAt`）。自動の変化の時刻と同じ値なので、`reserved` の `until` を過ぎた後に呼ぶと、その機器は無断不使用を反映した後の状態で返る。
-- `state` の値は足すだけにする。FUT-5 でメンテナンスが加わったら `maintenance` を足す（5 の決まり。古い画面は知らない値を受けたら汎用の表示にする。screens.md 3.8）。
+- `now` を返す。予約状況（api/reservations.md#day）は `date` を送らないと呼べないが、`now` はその応答で初めて得られる。画面は予約状況を出す前に必ずこの一覧を呼ぶので、ここで今日の日を決め、端末の時計を読まずに済む（TIM-1、screens.md#display-rules）。空きの一覧でも、`until` が今日かどうか（日付を付けるか）を `now` から決める（screens/user.md#free-devices）。管理者の一覧（#admin-list）には足さない（管理者の画面は日を使わない）。
+- 空きの一覧のための API を別に作らない（screens-and-api.md#api-list）。画面は予約状況を出す前にもこの一覧を呼ぶので、要求の数が増えない（NFR-2）。
+- だれが使っているかは返さない。空きの一覧には出さないため（screens-and-api.md#user-screens）。利用者の番号・名前・学籍番号は入れない（VIW-2）。
+- 猶予の終わりは rules の1つの関数で求める（rules.md#grace-end の `graceEndAt`）。自動の変化の時刻と同じ値なので、`reserved` の `until` を過ぎた後に呼ぶと、その機器は無断不使用を反映した後の状態で返る。
+- `state` の値は足すだけにする。FUT-5 でメンテナンスが加わったら `maintenance` を足す（api.md#version-mismatch の決まり。古い画面は知らない値を受けたら汎用の表示にする。screens/user.md#free-devices）。
 
 返しうるコード（確かめる順）：`NOT_FOUND_API` → `AUTH_REQUIRED` → `AUTH_REVOKED`。
 
 記録：読むだけなので書かない。
 
-予約状況（`GET /api/devices/{id}/day`）は予約の操作の機能で決めた（8.24）。予約の状態・日本時間の日の範囲・利用者の名前を扱い、予約がないうちは手で確かめられないため。機器ごとの予約の管理者向けの一覧（`GET /api/admin/devices/{id}/reservations`）は、予約の管理（MNG-3）の機能で決めた（8.37）。
+予約状況（`GET /api/devices/{id}/day`）は予約の操作の機能で決めた（api/reservations.md#day）。予約の状態・日本時間の日の範囲・利用者の名前を扱い、予約がないうちは手で確かめられないため。機器ごとの予約の管理者向けの一覧（`GET /api/admin/devices/{id}/reservations`）は、予約の管理（MNG-3）の機能で決めた（api/admin-reservations.md#list）。
 
-## 8.23 台帳の層のテストの観点（機器）
+## 台帳の層のテストの観点（機器） {#test-points}
 
 | ID | 確かめること |
 |---|---|

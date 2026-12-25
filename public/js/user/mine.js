@@ -1,4 +1,4 @@
-// 自分の予約（screens.md 3.7。RSV-7〜RSV-19, VIW-6, VIW-7）
+// 自分の予約（screens/user.md#my-reservations。RSV-7〜RSV-19, VIW-6, VIW-7）
 import { currentScreen, refreshButton, rowButton, rowText, setMessage, submitButton } from '../screen.js';
 import { displayDateTime, displayRange } from '../time.js';
 import { identity, onUserChange, user } from './current-user.js';
@@ -13,8 +13,8 @@ const releasedHeading = document.getElementById('released-heading');
 const releasedList = document.getElementById('released-list');
 const releasedNone = document.getElementById('released-none');
 
-// 一覧を取り直して描き、残りの時間を数え直す（api.md 8.29）。
-// 文は消さず（screens.md 3.1）、時間帯の変更のフォームにも触れない。
+// 一覧を取り直して描き、残りの時間を数え直す（api/my-reservations.md#list）。
+// 文は消さず（screens/user.md#overview）、時間帯の変更のフォームにも触れない。
 // 断られた・届かなかったときは、前の一覧と前の基準のまま数え続ける
 async function load() {
   if (user === null) return showError('NOT_FOUND_USER');
@@ -71,7 +71,7 @@ const RELEASED_STATUS_LABELS = {
 
 const CAUSE_LABELS = { admin_action: '管理者の操作', device_deleted: '機器の削除' };
 
-// 確保を解かれた予約（screens.md 3.7.2。VIW-6）。並びは応答の順のまま。操作のボタンと残りは出さない
+// 確保を解かれた予約（screens/user.md#released。VIW-6）。並びは応答の順のまま。操作のボタンと残りは出さない
 function releasedRow(reservation) {
   let status = RELEASED_STATUS_LABELS[reservation.status] ?? '';
   if (Object.hasOwn(CAUSE_LABELS, reservation.cause ?? '')) status += `（${CAUSE_LABELS[reservation.cause]}）`;
@@ -91,8 +91,8 @@ function releasedRow(reservation) {
 
 // ---- 予約の操作 ----
 
-// 取消は api.md 8.30（RSV-8）、利用開始は 8.34（RSV-14, RSV-15）、利用終了は 8.35（RSV-18）。
-// confirm は取り消せない操作だけ（screens.md 2.7）
+// 取消は api/my-reservations.md#cancel（RSV-8）、利用開始は api/reservation-begin-finish.md#begin（RSV-14, RSV-15）、利用終了は api/reservation-begin-finish.md#finish（RSV-18）。
+// confirm は取り消せない操作だけ（screens.md#confirm）
 const OPERATIONS = {
   cancel: { action: 'cancel', confirm: 'この予約を取り消しますか？', done: '取り消しました。' },
   begin: { action: 'begin', confirm: null, done: '利用を開始しました。' },
@@ -134,7 +134,7 @@ const retimeEndField = document.getElementById('retime-end');
 let retimeTarget = null;
 
 // その予約の機器の名前と、今の start・end を初期値にした欄を出す。
-// 利用中（RSV-10）、または開始時刻を過ぎた予約済（RSV-11）は開始の欄を止める。比べるのは文字列どうし（screens.md 3.4）
+// 利用中（RSV-10）、または開始時刻を過ぎた予約済（RSV-11）は開始の欄を止める。比べるのは文字列どうし（screens/user.md#day）
 function showRetimeForm(reservation) {
   setMessage('mine', '', null);
   retimeTarget = reservation;
@@ -157,7 +157,7 @@ retimeForm.addEventListener('submit', async (event) => {
   setMessage('mine', '', null);
   if (user === null) return showError('NOT_FOUND_USER');
   if (retimeTarget === null) return;
-  // 変えない側も今の値を送る。disabled の欄も値を読んで送る（api.md 8.32）
+  // 変えない側も今の値を送る。disabled の欄も値を読んで送る（api/reservation-change.md#change）
   const start = retimeStartField.value;
   const end = retimeEndField.value;
   if (start === '' || end === '') return setMessage('mine', '開始時刻と終了時刻を入れてください。', 'error');
@@ -175,7 +175,7 @@ function reopen() {
 
 refreshButton('mine-refresh', 'mine', reopen);
 
-// 残りの時間は自分の予約の画面を出している間だけ数える（screens.md 3.7.1）
+// 残りの時間は自分の予約の画面を出している間だけ数える（screens/user.md#remaining）
 defineScreen('mine', {
   onShow: () => {
     if (user !== null) reopen();

@@ -1,4 +1,4 @@
-// 利用の開始と利用者の証明（api.md 8.11〜8.14）
+// 利用の開始と利用者の証明（api/session.md）
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { ok, refuse } from '../../src/api/respond.js';
 import { sha256 } from '../../src/lib/hash.js';
@@ -22,7 +22,7 @@ import {
   withLedger,
 } from './helpers.js';
 
-// 共3（api.md 8.12）を確かめるテスト用の経路を足す（api.md 3.2）。
+// 共3（api/session.md#proof）を確かめるテスト用の経路を足す（api.md#ledger）。
 // 本文の fail が真なら、共3 を通った後の段で断る
 const routes = [
   ...fastRoutes,
@@ -136,7 +136,7 @@ describe('ADM-3 共有された情報の変更と利用者の証明', () => {
 
       expect(codeOf(await send(ledger, startReq(oldK)))).toBe('AUTH_SHARED_INFO_WRONG');
 
-      // 止められた証明はないものと同じに扱い、新しい行を足して Cookie を上書きする（api.md 8.11）
+      // 止められた証明はないものと同じに扱い、新しい行を足して Cookie を上書きする（api/session.md#start）
       const result = await send(ledger, startReq(newK, { user }));
       expect(result.status).toBe(200);
       const newUser = userTokenOf(result);
@@ -151,7 +151,7 @@ describe('ADM-3 共有された情報の変更と利用者の証明', () => {
   });
 });
 
-describe('USR-2 利用者の証明（api.md 8.12・8.13）', () => {
+describe('USR-2 利用者の証明（api/session.md#proof・api/session.md#status）', () => {
   test.each([
     ['Cookie がない', () => undefined],
     ['形が違う（42文字）', () => 'a'.repeat(42)],

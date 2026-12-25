@@ -1,4 +1,4 @@
-// 画面の移り方と、断られたときの動き（screens.md 2.3・2.4・4.1）
+// 画面の移り方と、断られたときの動き（screens.md#message-area・screens.md#auto-navigation・screens/admin.md#overview）
 import { callApi } from '../api.js';
 import { messageFor } from '../messages.js';
 import { currentScreen, setMessage, showScreen, whileDisabled } from '../screen.js';
@@ -6,7 +6,7 @@ import { currentScreen, setMessage, showScreen, whileDisabled } from '../screen.
 const bar = document.getElementById('bar');
 const adminLabel = document.getElementById('admin-label');
 
-// 認証している管理者 { id, login_id, display_name }。認証の画面に移るときは null（screens.md 4.1）
+// 認証している管理者 { id, login_id, display_name }。認証の画面に移るときは null（screens/admin.md#overview）
 export let admin = null;
 
 function setAdmin(value) {
@@ -40,7 +40,7 @@ export function leave(text, kind) {
   setMessage('login', text, kind);
 }
 
-// 断られた応答を受け取る1つの関数（screens.md 2.4）。
+// 断られた応答を受け取る1つの関数（screens.md#auto-navigation）。
 // AUTH_REQUIRED・AUTH_REVOKED なら認証の画面に移ってそこに文を出し、ほかは今の画面に文を出す
 export function showError(code) {
   const text = messageFor(code, 'admin');
@@ -48,7 +48,7 @@ export function showError(code) {
   setMessage(currentScreen(), text, 'error');
 }
 
-// 操作のボタンを応答が返るまで止めて送る（screens.md 2.6）
+// 操作のボタンを応答が返るまで止めて送る（screens.md#double-submit）
 export const sendWith = (button, path, body) => whileDisabled(button, () => callApi('POST', path, body));
 
 for (const button of bar.querySelectorAll('[data-screen]')) {

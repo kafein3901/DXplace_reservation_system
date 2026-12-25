@@ -1,4 +1,4 @@
-// 利用開始・利用終了（api.md 8.34〜8.36。RSV-13〜RSV-19, RSV-6, RSV-23, TIM-4, TIM-7, LOG-3）。
+// 利用開始・利用終了（api/reservation-begin-finish.md。RSV-13〜RSV-19, RSV-6, RSV-23, TIM-4, TIM-7, LOG-3）。
 // 時計は 10:00:30（nowMin = 10:00）、猶予は初期値（15分）
 import { describe, expect, test } from 'vitest';
 import { T10, codeOf, insertReservation, req, send, setSetting, setup, withLedger } from './helpers.js';

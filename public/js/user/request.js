@@ -1,4 +1,4 @@
-// 利用者の画面からの API の呼び方（screens.md 2.1・2.6・2.10）。すべてここを通す
+// 利用者の画面からの API の呼び方（screens.md#api-calls・screens.md#double-submit・screens.md#client-storage）。すべてここを通す
 import { callApi } from '../api.js';
 import { submitButton, whileDisabled } from '../screen.js';
 import { forgetUser, isRememberedUser } from './storage.js';

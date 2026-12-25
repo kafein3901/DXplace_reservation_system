@@ -1,4 +1,4 @@
-// 共有された情報（screens.md 4.7。ADM-3）。値は QR コードと URL の文字にだけ持ち、ページを閉じると消える
+// 共有された情報（screens/admin.md#shared-info。ADM-3）。値は QR コードと URL の文字にだけ持ち、ページを閉じると消える
 import { setMessage } from '../screen.js';
 import { sendWith, showError } from './navigation.js';
 
@@ -14,7 +14,7 @@ function clear() {
 }
 
 // qrcode は admin.html が先に読む js/vendor/qrcode.js の関数。
-// createImgTag・createSvgTag は HTML の文字列を返すので使わず、データの URL を img の src に入れる（screens.md 2.8）
+// createImgTag・createSvgTag は HTML の文字列を返すので使わず、データの URL を img の src に入れる（screens.md#display-rules）
 function render(value) {
   const url = `${location.origin}/#k=${value}`;
   const qr = qrcode(0, 'M');

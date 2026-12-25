@@ -1,4 +1,4 @@
-// 機器（screens.md 4.3。MNG-1, MNG-2, VIW-5）
+// 機器（screens/admin.md#devices。MNG-1, MNG-2, VIW-5）
 import { callApi } from '../api.js';
 import { rowButton, rowText, setMessage, submitButton } from '../screen.js';
 import { defineScreen, sendWith, showError } from './navigation.js';
@@ -25,7 +25,7 @@ function hideRenameForm() {
   renameForm.hidden = true;
 }
 
-// 一覧を取り直して描く。文は消さない（取り直しが断られたときだけ、その文で置き換える。screens.md 3.1）
+// 一覧を取り直して描く。文は消さない（取り直しが断られたときだけ、その文で置き換える。screens/user.md#overview）
 async function load() {
   const result = await callApi('GET', '/api/admin/devices');
   if (!result.ok) return showError(result.code);
@@ -85,7 +85,7 @@ renameForm.addEventListener('submit', async (event) => {
 
 document.getElementById('device-rename-cancel').addEventListener('click', hideRenameForm);
 
-// 確かめの文に件数は入れない（screens.md 2.7）
+// 確かめの文に件数は入れない（screens.md#confirm）
 async function remove(device, button) {
   if (!confirm(`「${device.name}」を削除しますか？ この機器の予約済の予約はすべて取り消されます。`)) return;
   setMessage('devices', '', null);

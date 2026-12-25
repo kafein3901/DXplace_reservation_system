@@ -1,4 +1,4 @@
-// 機器（api.md 8.18〜8.23）
+// 機器（api/devices.md）
 import { describe, expect, test } from 'vitest';
 import { MIN, T10, codeOf, fastRoutes, fixedClock, insertReservation, req, rows, send, setup, withLedger } from './helpers.js';
 

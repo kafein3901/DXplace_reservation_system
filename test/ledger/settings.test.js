@@ -1,4 +1,4 @@
-// 数値の変更（api.md 8.41〜8.43。RSV-25, RSV-26, RSV-22, RSV-23, RSV-21, LOG-4, ADM-1）。
+// 数値の変更（api/settings.md。RSV-25, RSV-26, RSV-22, RSV-23, RSV-21, LOG-4, ADM-1）。
 // 時計は 10:00:30（nowMin = 10:00）、数値は初期値（件数 3、猶予 15分、長さ 1440分、確保を解かれた予約を表示する期間 7日）
 import { describe, expect, test } from 'vitest';
 import { allEvents, codeOf, createAdmin, insertReservation, loginAdmin, req, rows, send, setup, withLedger } from './helpers.js';

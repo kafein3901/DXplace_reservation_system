@@ -1,4 +1,4 @@
-// 管理者の表（docs/design/detailed/schema.md 2.5。ADM-2）
+// 管理者の表（docs/design/detailed/schema.md#admins。ADM-2）
 // 行は消さない。削除は deleted_at を入れる形（LOG-2）
 import { findOne } from './query.js';
 
@@ -43,7 +43,7 @@ export function insertAdmin(sql, { loginId, displayName, passwordHash, passwordS
     .one().id;
 }
 
-// パスワードを上書きし、版を1増やす。前の版の証明はすべて止まる（auth.md 3）
+// パスワードを上書きし、版を1増やす。前の版の証明はすべて止まる（auth.md#proof）
 export function updateAdminPassword(sql, id, { passwordHash, passwordSalt, passwordIterations }) {
   sql.exec(
     `UPDATE admins

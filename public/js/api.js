@@ -1,4 +1,4 @@
-// API の呼び方（screens.md 2.1）。例外を投げず、{ ok: true, data } か { ok: false, code } を返す。
+// API の呼び方（screens.md#api-calls）。例外を投げず、{ ok: true, data } か { ok: false, code } を返す。
 // code が null なのは、500・JSON として読めない応答・通信の失敗のとき
 export async function callApi(method, path, body) {
   const init = { method };

@@ -1,4 +1,4 @@
-// 利用者の画面と管理者の画面に共通の、画面の部品（screens.md 1・2）
+// 利用者の画面と管理者の画面に共通の、画面の部品（screens.md#files・screens.md#common）
 // 1つの画面は <section id="screen-(名前)"> で、出すのは1つだけ
 
 let shown = null;
@@ -6,7 +6,7 @@ let shown = null;
 // 出している画面の名前。まだ何も出していなければ null
 export const currentScreen = () => shown;
 
-// name の画面だけを出し、前に出した文を消す（screens.md 2.3）
+// name の画面だけを出し、前に出した文を消す（screens.md#message-area）
 export function showScreen(name) {
   for (const section of document.querySelectorAll('section')) {
     section.hidden = section.id !== `screen-${name}`;
@@ -23,7 +23,7 @@ export function setMessage(name, text, kind) {
   element.classList.toggle('success', kind === 'success');
 }
 
-// work が終わるまでボタンを止める（screens.md 2.6）
+// work が終わるまでボタンを止める（screens.md#double-submit）
 export async function whileDisabled(button, work) {
   button.disabled = true;
   try {
@@ -62,7 +62,7 @@ export function rowButton(label, onClick) {
 
 export function introText(intro) {
   const element = document.createElement('p');
-  element.className = 'intro'; // 改行だけを改行として見せる（screens.md 2.8）
+  element.className = 'intro'; // 改行だけを改行として見せる（screens.md#display-rules）
   element.textContent = intro;
   return element;
 }

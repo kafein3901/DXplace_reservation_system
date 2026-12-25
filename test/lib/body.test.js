@@ -10,7 +10,7 @@ describe('API 本文は 16 KiB までの JSON のオブジェクトだけを読�
     expect(await readJsonBody(post('{"a":1,"b":"い"}'))).toEqual({ ok: true, value: { a: 1, b: 'い' } });
   });
 
-  test('API 受け付ける：先頭に BOM がある（PowerShell 5.1 の Set-Content。api.md 6.2）', async () => {
+  test('API 受け付ける：先頭に BOM がある（PowerShell 5.1 の Set-Content。api.md#maint-steps）', async () => {
     const bytes = new Uint8Array([0xef, 0xbb, 0xbf, ...new TextEncoder().encode('{"a":1}')]);
     expect(await readJsonBody(post(bytes))).toEqual({ ok: true, value: { a: 1 } });
   });

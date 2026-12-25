@@ -1,4 +1,4 @@
-// 予約の管理（api.md 8.37〜8.40。MNG-3, RSV-21〜RSV-23, TIM-4, TIM-7, LOG-3, LOG-4）。
+// 予約の管理（api/admin-reservations.md。MNG-3, RSV-21〜RSV-23, TIM-4, TIM-7, LOG-3, LOG-4）。
 // 時計は 10:00:30（nowMin = 10:00）、猶予は初期値（15分）
 import { describe, expect, test } from 'vitest';
 import { SQL_ADMIN_DEVICE_RESERVATIONS } from '../../src/store/reservations.js';

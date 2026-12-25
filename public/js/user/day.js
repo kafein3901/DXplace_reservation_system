@@ -1,4 +1,4 @@
-// 予約状況（screens.md 3.4。VIW-1〜VIW-3）
+// 予約状況（screens/user.md#day。VIW-1〜VIW-3）
 import { messageFor } from '../messages.js';
 import { currentScreen, fillDeviceOptions, introText, nameWithCohort, refreshButton, rowButton, rowText, setMessage } from '../screen.js';
 import { dayRange, displayInDay } from '../time.js';
@@ -14,7 +14,7 @@ const slotList = document.getElementById('day-slots');
 const reserveButton = document.getElementById('day-reserve');
 const walkInButton = document.getElementById('day-walk-in');
 
-// 選んでいる機器 { id, name }。なければ null（screens.md 3.1）。確保と予約なしの利用も、この機器を使う
+// 選んでいる機器 { id, name }。なければ null（screens/user.md#overview）。確保と予約なしの利用も、この機器を使う
 export let selectedDevice = null;
 
 // 選んでいる日（YYYY-MM-DD）。空のこともある
@@ -57,7 +57,7 @@ async function loadDevices(target = null) {
   await loadSlots();
 }
 
-// 開いたときの 2：選んでいる機器と日の予約状況を取り直して描く（api.md 8.24）。文は消さない（screens.md 3.1）
+// 開いたときの 2：選んでいる機器と日の予約状況を取り直して描く（api/reservations.md#day）。文は消さない（screens/user.md#overview）
 async function loadSlots() {
   if (selectedDevice === null) return;
   const date = dateField.value;
@@ -65,7 +65,7 @@ async function loadSlots() {
   const result = await request('GET', `/api/devices/${selectedDevice.id}/day?date=${encodeURIComponent(date)}`);
   if (!result.ok) {
     showError(result.code);
-    // 機器が削除されていたら、文を出したうえで選択肢から読み直す（screens.md 2.8）
+    // 機器が削除されていたら、文を出したうえで選択肢から読み直す（screens.md#display-rules）
     if (result.code === 'NOT_FOUND_DEVICE') await loadDevices();
     return;
   }

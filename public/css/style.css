@@ -1,4 +1,4 @@
-/* 2つの画面で共有する最小限の見た目（screens.md 1）。スマートフォンの幅に合わせる */
+/* 2つの画面で共有する最小限の見た目（screens.md#files）。スマートフォンの幅に合わせる */
 body {
   margin: 0 auto;
   max-width: 40rem;
@@ -9,12 +9,12 @@ body {
   color: #222;
 }
 
-/* 画面と帯は hidden 属性で切り替える（screens.md 1）。display を書いた要素でも hidden を効かせる */
+/* 画面と帯は hidden 属性で切り替える（screens.md#files）。display を書いた要素でも hidden を効かせる */
 [hidden] {
   display: none !important;
 }
 
-/* 上の帯（screens.md 3.1・4.1）。画面の上に固定する */
+/* 上の帯（screens/user.md#overview・screens/admin.md#overview）。画面の上に固定する */
 nav {
   position: sticky;
   top: 0;
@@ -53,7 +53,7 @@ button {
   padding: 0.25rem 0.75rem;
 }
 
-/* 文を出す場所（screens.md 2.3）。エラーと成功をクラスで見分ける */
+/* 文を出す場所（screens.md#message-area）。エラーと成功をクラスで見分ける */
 .message:empty {
   display: none;
 }
@@ -66,7 +66,7 @@ button {
   color: #1b5e20;
 }
 
-/* 共有された情報の URL（screens.md 4.7）。長い値を幅に収める */
+/* 共有された情報の URL（screens/admin.md#shared-info）。長い値を幅に収める */
 .url {
   overflow-wrap: anywhere;
 }
@@ -75,7 +75,7 @@ img {
   max-width: 100%;
 }
 
-/* 一覧（screens.md 4.3 など）。1行に名前と操作のボタンを並べ、狭い幅では折り返す */
+/* 一覧（screens/admin.md#devices など）。1行に名前と操作のボタンを並べ、狭い幅では折り返す */
 .list {
   list-style: none;
   padding: 0;
@@ -95,7 +95,7 @@ img {
   overflow-wrap: anywhere;
 }
 
-/* 予約状況の一覧（screens.md 3.4。VIW-1）。確保済みと利用があった時間帯を色で分ける */
+/* 予約状況の一覧（screens/user.md#day。VIW-1）。確保済みと利用があった時間帯を色で分ける */
 .slot-active {
   background: #fff3e0;
 }
@@ -109,7 +109,7 @@ img {
   color: #1b5e20;
 }
 
-/* 欄の近くの案内の文（screens.md 3.3.1） */
+/* 欄の近くの案内の文（screens/user.md#account-common） */
 .note {
   margin: 0.25rem 0;
   font-size: 0.9em;
@@ -121,7 +121,7 @@ textarea {
   box-sizing: border-box;
 }
 
-/* 自己紹介の本文（screens.md 2.8。USR-11）。改行だけを改行として見せる。行のすぐ下に幅いっぱいで出す */
+/* 自己紹介の本文（screens.md#display-rules。USR-11）。改行だけを改行として見せる。行のすぐ下に幅いっぱいで出す */
 .intro {
   flex-basis: 100%;
   margin: 0;
@@ -132,14 +132,14 @@ textarea {
   border-left: 3px solid #ccc;
 }
 
-/* 行の下に出す文（screens.md 3.7.1 の残りが 0 のとき） */
+/* 行の下に出す文（screens/user.md#remaining の残りが 0 のとき） */
 .row-note {
   flex-basis: 100%;
   margin: 0;
   color: #b00020;
 }
 
-/* 空きの一覧（screens.md 3.8）。1行全体を1つのボタンにし、状態を色で分ける */
+/* 空きの一覧（screens/user.md#free-devices）。1行全体を1つのボタンにし、状態を色で分ける */
 .row-button {
   width: 100%;
   text-align: left;
@@ -158,7 +158,7 @@ textarea {
   background: #fffde7;
 }
 
-/* 一覧の行の中の案内は、行の下に幅いっぱいで出す（screens.md 4.5） */
+/* 一覧の行の中の案内は、行の下に幅いっぱいで出す（screens/admin.md#settings） */
 .list li .note {
   flex-basis: 100%;
 }

@@ -1,4 +1,4 @@
-// 端末に置くもの（screens.md 2.10。USR-8, VIW-5）
+// 端末に置くもの（screens.md#client-storage。USR-8, VIW-5）
 // localStorage が使えなければ、読むときは「ない」とし、書く・消すときは何もしない。
 // 読むたびに window.localStorage から引く（モジュールの読み込みのときに写しておかない）
 
@@ -58,7 +58,7 @@ export function readRememberedUser() {
 export const rememberUser = ({ role, student_id }) => writeStored(USER_KEY, { role, student_id });
 export const forgetUser = () => removeStored(USER_KEY);
 
-// 「同じ」は role と student_id の文字列が両方とも完全に一致すること（screens.md 2.10）
+// 「同じ」は role と student_id の文字列が両方とも完全に一致すること（screens.md#client-storage）
 export function isRememberedUser(role, studentId) {
   const remembered = readRememberedUser();
   return remembered !== null && remembered.role === role && remembered.student_id === studentId;

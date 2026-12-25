@@ -1,4 +1,4 @@
-// 数値の変更（docs/design/detailed/api.md 8.41・8.42。RSV-25, RSV-26, RSV-22, RSV-23, LOG-4）
+// 数値の変更（docs/design/detailed/api/settings.md#list・docs/design/detailed/api/settings.md#change。RSV-25, RSV-26, RSV-22, RSV-23, LOG-4）
 import { withAutoTransitions } from './auto.js';
 import { adminEvent } from './event.js';
 import { ok, refuse } from './respond.js';
@@ -7,12 +7,12 @@ import { SETTING_KEYS, currentSettings, decideSettingChange } from '../rules/set
 import { insertEvent } from '../store/events.js';
 import { insertSetting, listSettings } from '../store/settings.js';
 
-// GET /api/admin/settings（api.md 8.41）。履歴・有効になった時刻は返さない
+// GET /api/admin/settings（api/settings.md#list）。履歴・有効になった時刻は返さない
 export function getSettings(context) {
   return ok(withAutoTransitions(context, (sql) => currentSettings(listSettings(sql), context.nowMin)));
 }
 
-// POST /api/admin/settings（api.md 8.42）。1回に1つの数値だけを変える
+// POST /api/admin/settings（api/settings.md#change）。1回に1つの数値だけを変える
 export function changeSetting(context) {
   const { body, auth, now, nowMin } = context;
   // 共4：key は画面が固定の値を送るので、誤りは INPUT_BODY。value が数値でないときも INPUT_BODY

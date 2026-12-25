@@ -1,4 +1,4 @@
-// 認証の失敗の表（docs/design/detailed/schema.md 2.10。SEC-3、LOG-4）
+// 認証の失敗の表（docs/design/detailed/schema.md#auth-failures。SEC-3、LOG-4）
 // 消すのはこの表の、10,000行を超えた古い行だけ（LOG-5）
 import { findOne } from './query.js';
 
@@ -18,9 +18,9 @@ export function findAuthFailure(sql, entry, client, windowStart) {
 }
 
 // 失敗を1つ数える。行がなければ failures = 1 で足し、あれば1増やして last_at を書く。
-// at は実際の時刻（秒を切り捨てない）。足したときは 10,000行を超えた古い行を消す（schema.md 2.10）。
+// at は実際の時刻（秒を切り捨てない）。足したときは 10,000行を超えた古い行を消す（schema.md#auth-failures）。
 // 管理者の認証では failure（'unknown_id' か 'wrong_password'）で増やす列を選び、last_login_id に loginId を書く
-// （api.md 8.4 の 6）。ほかの入口では failure・loginId を渡さず、2つの列は 0、last_login_id は NULL のまま
+// （api/admin-auth.md#login の 6）。ほかの入口では failure・loginId を渡さず、2つの列は 0、last_login_id は NULL のまま
 export function recordAuthFailure(sql, { entry, client, windowStart, at, failure = null, loginId = null }) {
   const unknownId = failure === 'unknown_id' ? 1 : 0;
   const wrongPassword = failure === 'wrong_password' ? 1 : 0;

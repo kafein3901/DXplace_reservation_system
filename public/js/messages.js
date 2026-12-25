@@ -1,8 +1,8 @@
-// コード → 文（screens.md 2.2・5）
+// コード → 文（screens.md#messages・screens.md#message-list）
 const GENERIC = 'うまくいきませんでした。時間をおいてもう一度試してください。';
 const RELOAD = '画面が古い可能性があります。再読み込みしてください。';
 
-// 共通の表（screens.md 5.1・5.3）
+// 共通の表（screens/messages.md#user-codes・screens/messages.md#admin-codes）
 const COMMON = {
   NOT_FOUND_API: RELOAD,
   INPUT_BODY: RELOAD,
@@ -47,7 +47,7 @@ const COMMON = {
   RULE_DEVICE_IN_USE: '利用中の予約があるため削除できません。予約の管理で利用を終了させてから削除してください。',
 };
 
-// 管理者の画面の置き換え（screens.md 5.3）。NOT_FOUND_USER は、利用者には登録を案内し、管理者には対象がないことを知らせる
+// 管理者の画面の置き換え（screens/messages.md#admin-codes）。NOT_FOUND_USER は、利用者には登録を案内し、管理者には対象がないことを知らせる
 const ADMIN = {
   AUTH_REQUIRED: '認証してください。',
   AUTH_REVOKED: '認証が解けました。パスワードが設定し直されたか、アカウントが削除された可能性があります。',

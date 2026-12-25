@@ -1,4 +1,4 @@
-// 機器の表（docs/design/detailed/schema.md 2.2。MNG-1, MNG-2）
+// 機器の表（docs/design/detailed/schema.md#devices。MNG-1, MNG-2）
 // 行は消さない。削除は deleted_at を書くだけで、名前は削除の時点のまま残す（LOG-2）
 import { findOne } from './query.js';
 
@@ -15,7 +15,7 @@ export function findDevice(sql, id) {
 }
 
 // 削除していない機器から、名前が完全に一致する行を引く。なければ null。
-// name は前後の空白を除いた値。全角・半角、大文字・小文字はそろえない（rules.md 6.7）
+// name は前後の空白を除いた値。全角・半角、大文字・小文字はそろえない（rules/devices.md#create-rename-delete）
 export function findCurrentDeviceByName(sql, name) {
   return findOne(sql, `SELECT ${COLUMNS} FROM devices WHERE deleted_at IS NULL AND name = ?`, name);
 }

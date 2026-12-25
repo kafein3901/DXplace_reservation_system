@@ -1,4 +1,4 @@
-// 管理者の認証（api.md 8.4〜8.8）と、保守用の API から回した観点（api.md 7 の「順」、8.3 の2行目）
+// 管理者の認証（api/admin-auth.md）と、保守用の API から回した観点（api.md#test-points の「順」、api/maint.md#test-points の2行目）
 import { describe, expect, test } from 'vitest';
 import { ROUTES } from '../../src/api/routes.js';
 import { sha256 } from '../../src/lib/hash.js';
@@ -156,7 +156,7 @@ describe('ADM-2 管理者の認証（POST /api/admin/login）', () => {
   });
 });
 
-describe('ADM-2 管理者の証明（api.md 8.5）', () => {
+describe('ADM-2 管理者の証明（api/admin-auth.md#proof）', () => {
   test.each([
     ['Cookie がない', undefined],
     ['形が違う（42文字）', 'a'.repeat(42)],
@@ -221,7 +221,7 @@ describe('ADM-2 管理者の証明（api.md 8.5）', () => {
     });
   });
 
-  test('API 本文が壊れていて証明もないときは AUTH_REQUIRED（認証が先。api.md 7）', async () => {
+  test('API 本文が壊れていて証明もないときは AUTH_REQUIRED（認証が先。api.md#test-points）', async () => {
     await withLedger(async (ledger) => {
       const result = await send(ledger, req('POST', '/api/admin/logout', { body: '{' }), { routes: ROUTES });
       expect(codeOf(result)).toBe('AUTH_REQUIRED');

@@ -1,10 +1,10 @@
 # 確保の判定
 
-節の番号は [rules.md](../rules.md) の続きの番号で、文書の名前を付けない番号の参照は rules.md の節を指す。6.x がどの文書にあるかは rules.md 6 の表で引く。関数の形と、確かめる順、自動の変化は rules.md にある。
+関数の形と、確かめる順、自動の変化は rules.md にある。
 
-## 6.10 確保（`src/rules/reservations.js`。RSV-2〜RSV-6, TIM-6, TIM-7）
+## 確保（`src/rules/reservations.js`。RSV-2〜RSV-6, TIM-6, TIM-7） {#create}
 
-要件ごとの関数（2）。ここで作るものは、予約なしの利用・時間帯の変更・利用開始（②〜⑤）でも使う。時刻はミリ秒、`nowMin` は 1.3 のとおり。
+要件ごとの関数（rules.md#two-steps）。ここで作るものは、予約なしの利用・時間帯の変更・利用開始（②〜⑤）でも使う。時刻はミリ秒、`nowMin` は rules.md#arguments のとおり。
 
 | 関数 | 段 | 確かめること | コード |
 |---|---|---|---|
@@ -16,15 +16,15 @@
 | `checkOverlap(deviceActive, start, end, excludeId)` | 8 | `deviceActive` のうち、状態が `reserved`・`in_use` で、番号が `excludeId` でなく、`r.start_at < end かつ start < r.end_at` のものが1件もない（RSV-1, RSV-3, TIM-2）。`excludeId` は確保では `null` | `RULE_OVERLAP` |
 
 - 受け付けるときは `{ ok: true }` だけを返す。
-- 状態は rules でも確かめる。store は予約済・利用中だけを引くが（3 の「多め」に返してよい決まり）、数え方と重なりの対象（RSV-1）は rules が決める。
+- 状態は rules でも確かめる。store は予約済・利用中だけを引くが（rules.md#store-and-rules の「多め」に返してよい決まり）、数え方と重なりの対象（RSV-1）は rules が決める。
 - 重なりの式は、長さが正の時間帯どうしのためのものである。長さ0になるのは利用終了の後（TIM-7）で、そのとき状態は終了なので重なりの対象に入らない。
-- `RULE_PAST` は開始と終了で分けない。どちらの欄が過去かは、画面が入力と応答の `now`（api.md 8.24）からわかる。
+- `RULE_PAST` は開始と終了で分けない。どちらの欄が過去かは、画面が入力と応答の `now`（api/reservations.md#day）からわかる。
 
 操作ごとの関数：
 
 | 関数 | 引数 |
 |---|---|
-| `checkReserve({ user, device, start, end, nowMin, settings, userActive, deviceActive })` | `user`：識別の組で引いた利用者（api.md 8.16。なければ `null`）。`device`：番号で引いた機器（削除した行も含む。なければ `null`）。`start`・`end`：6.8 で直したミリ秒。`settings`：数値の履歴の全件（3.1）。`userActive`：その利用者の予約済・利用中の全件（全機器）。`deviceActive`：その機器の予約済・利用中の全件 |
+| `checkReserve({ user, device, start, end, nowMin, settings, userActive, deviceActive })` | `user`：識別の組で引いた利用者（api/me.md#acting-user。なければ `null`）。`device`：番号で引いた機器（削除した行も含む。なければ `null`）。`start`・`end`：rules/time.md#formats で直したミリ秒。`settings`：数値の履歴の全件（rules.md#setting-history）。`userActive`：その利用者の予約済・利用中の全件（全機器）。`deviceActive`：その機器の予約済・利用中の全件 |
 
 | 段 | 確かめること | コード |
 |---|---|---|
@@ -37,11 +37,11 @@
 | 7 | `checkCount(userActive, settingAt(settings, 'max_count', nowMin))` | `RULE_COUNT` |
 | 8 | `checkOverlap(deviceActive, start, end, null)` | `RULE_OVERLAP` |
 
-- 受け付けるときは `{ ok: true }` を返す（1.1 の「ルールで決まる値」はない。開始・終了は入力どおり）。
+- 受け付けるときは `{ ok: true }` を返す（rules.md#return-value の「ルールで決まる値」はない。開始・終了は入力どおり）。
 - 件数は全機器で数える（RSV-4「1人が同時に確保できる」）。重なりはその機器だけ（RSV-3「この制限は機器ごと」）。同じ人の予約どうしの重なりも断る。
-- 件数に予約なしの利用で始めたものを数えない（RSV-5, RSV-17）。`walk_in` は作るときに決まり変わらない（schema.md 2.3）ので、時間帯を変えた後も数えない。
-- 件数の上限と長さの上限は `nowMin` の時点の値を使う（3.1）。
-- 開始時刻がちょうど `nowMin` の確保は受け付ける。すぐに予約済になり、猶予はその開始時刻から数える（5.1）。
+- 件数に予約なしの利用で始めたものを数えない（RSV-5, RSV-17）。`walk_in` は作るときに決まり変わらない（schema.md#reservations）ので、時間帯を変えた後も数えない。
+- 件数の上限と長さの上限は `nowMin` の時点の値を使う（rules.md#setting-history）。
+- 開始時刻がちょうど `nowMin` の確保は受け付ける。すぐに予約済になり、猶予はその開始時刻から数える（rules.md#due-transitions）。
 - 開室時間は確かめない（TIM-8）。深夜・休日も確保できる。
 
 テストの観点（ルールの層）。時刻は例として `nowMin` = 10:00、上限は初期値（3件、1440分）：

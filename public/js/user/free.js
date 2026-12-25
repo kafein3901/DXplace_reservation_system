@@ -1,4 +1,4 @@
-// 空きの一覧（screens.md 3.8。VIW-3, VIW-4）
+// 空きの一覧（screens/user.md#free-devices。VIW-3, VIW-4）
 import { refreshButton, rowButton } from '../screen.js';
 import { displayInDay } from '../time.js';
 import { defineScreen, open, showError } from './navigation.js';
@@ -10,7 +10,7 @@ const empty = document.getElementById('free-empty');
 
 const STATE_LABELS = { free: '空き', in_use: '利用中', reserved: '予約済（猶予のうち）' };
 
-// 一覧を取り直して描く（api.md 8.22）。文は消さない（screens.md 3.1）
+// 一覧を取り直して描く（api/devices.md#user-list）。文は消さない（screens/user.md#overview）
 async function load() {
   const result = await request('GET', '/api/devices');
   if (!result.ok) return showError(result.code);

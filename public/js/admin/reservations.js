@@ -1,4 +1,4 @@
-// 予約の管理（screens.md 4.4。MNG-3）
+// 予約の管理（screens/admin.md#reservations。MNG-3）
 import { callApi } from '../api.js';
 import { fillDeviceOptions, rowButton, rowText, setMessage } from '../screen.js';
 import { displayRange } from '../time.js';
@@ -21,7 +21,7 @@ function clearList() {
   empty.hidden = true;
 }
 
-// 開いたときの 1：機器の選択肢を作り直す。選んでいた機器が選択肢にあればそれを、なければ最初の機器を選ぶ（3.4 と同じ）。
+// 開いたときの 1：機器の選択肢を作り直す。選んでいた機器が選択肢にあればそれを、なければ最初の機器を選ぶ（screens/user.md#day と同じ）。
 // 機器があれば 2 に進む
 async function loadDevices() {
   const result = await callApi('GET', '/api/admin/devices');
@@ -35,7 +35,7 @@ async function loadDevices() {
   await loadReservations();
 }
 
-// 開いたときの 2：選んでいる機器の予約済・利用中の一覧を取り直して描く（api.md 8.37）。文は消さない（screens.md 3.1）
+// 開いたときの 2：選んでいる機器の予約済・利用中の一覧を取り直して描く（api/admin-reservations.md#list）。文は消さない（screens/user.md#overview）
 async function loadReservations() {
   if (deviceId === null) return;
   const result = await callApi('GET', `/api/admin/devices/${deviceId}/reservations`);

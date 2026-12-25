@@ -1,4 +1,4 @@
-// 機器と予約状況（docs/design/detailed/api.md 8.18〜8.22・8.24。MNG-1, MNG-2, VIW-1〜VIW-4, LOG-2〜LOG-4）
+// 機器と予約状況（docs/design/detailed/api/devices.md・docs/design/detailed/api/reservations.md#day。MNG-1, MNG-2, VIW-1〜VIW-4, LOG-2〜LOG-4）
 import { withAutoTransitions } from './auto.js';
 import { adminEvent, reservationColumns } from './event.js';
 import { ok, refuse, respond } from './respond.js';
@@ -24,18 +24,18 @@ import {
 } from '../store/reservations.js';
 import { listSettings } from '../store/settings.js';
 
-// GET /api/admin/devices（api.md 8.18）
+// GET /api/admin/devices（api/devices.md#admin-list）
 export function listDevicesForAdmin(context) {
   return ok({ devices: withAutoTransitions(context, listCurrentDevices) });
 }
 
-// GET /api/devices（api.md 8.22。VIW-4, RSV-20）。機器ごとの空きの状態と、その状態がいつまでかを付ける。
+// GET /api/devices（api/devices.md#user-list。VIW-4, RSV-20）。機器ごとの空きの状態と、その状態がいつまでかを付ける。
 // 利用者の番号・名前・学籍番号は含まない（VIW-2）。now は画面が今日の日を決めるのに使う（TIM-1）
 export function listDevicesForUser(context) {
   const { nowMin } = context;
   const devices = withAutoTransitions(context, (sql) => {
     const settings = listSettings(sql);
-    // 全機器の確保中の予約を1回で引き、機器の番号で分ける（schema.md 3）
+    // 全機器の確保中の予約を1回で引き、機器の番号で分ける（schema.md#indexes）
     const byDevice = Map.groupBy(findAllActiveReservations(sql), (reservation) => reservation.device_id);
     return listCurrentDevices(sql).map((device) => {
       const { state, until } = deviceState(byDevice.get(device.id) ?? [], nowMin, settings);
@@ -45,7 +45,7 @@ export function listDevicesForUser(context) {
   return ok({ devices, now: formatDateTime(nowMin) });
 }
 
-// GET /api/devices/{id}/day?date=YYYY-MM-DD（api.md 8.24。VIW-1〜VIW-3）。識別の組は受け取らない。
+// GET /api/devices/{id}/day?date=YYYY-MM-DD（api/reservations.md#day。VIW-1〜VIW-3）。識別の組は受け取らない。
 // 応答の項目はここで選び、学籍番号・生徒か教員か・予約の番号・予約なしの利用かは入れない（VIW-2）
 export function deviceDay(context) {
   const { request, params, nowMin } = context;
@@ -91,7 +91,7 @@ function recordDevice(sql, { now, auth }, kind, deviceId, detail) {
   insertEvent(sql, adminEvent(now, auth.admin, { kind, device_id: deviceId, detail }));
 }
 
-// POST /api/admin/devices（api.md 8.19）
+// POST /api/admin/devices（api/devices.md#create）
 export function createDevice(context) {
   return handleDeviceName(context, (sql, name) => {
     const checked = checkDeviceCreate(findCurrentDeviceByName(sql, name));
@@ -102,7 +102,7 @@ export function createDevice(context) {
   });
 }
 
-// POST /api/admin/devices/{id}/rename（api.md 8.20）。今と同じ名前なら何も書かない
+// POST /api/admin/devices/{id}/rename（api/devices.md#rename）。今と同じ名前なら何も書かない
 export function renameDevice(context) {
   return handleDeviceName(context, (sql, name) => {
     const device = findDevice(sql, context.params.id);
@@ -116,7 +116,7 @@ export function renameDevice(context) {
   });
 }
 
-// POST /api/admin/devices/{id}/delete（api.md 8.21）。利用中があれば何も変えない（MNG-2）。
+// POST /api/admin/devices/{id}/delete（api/devices.md#delete）。利用中があれば何も変えない（MNG-2）。
 // 受け付けたら、機器の削除を先に記録し、予約済の取消を番号の順に1件ずつ記録する（LOG-3）
 export function deleteDevice(context) {
   const { params, auth, now } = context;

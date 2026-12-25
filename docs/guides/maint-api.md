@@ -1,6 +1,6 @@
 # 保守用の API を呼ぶ手順
 
-最初の管理者を作るときと、認証できる管理者がいなくなったときに、学校のアカウントが管理者を作るかパスワードを設定し直す手順。節の番号だけの参照は、設計文書の [api.md](../design/detailed/api.md) の節を指す。
+最初の管理者を作るときと、認証できる管理者がいなくなったときに、学校のアカウントが管理者を作るかパスワードを設定し直す手順。設計は [api/maint.md](../design/detailed/api/maint.md) に書いた。
 
 学校のアカウントが Windows の PC で行う手順。`curl.exe` は Windows 10 以降に標準で入っている（PowerShell の `curl` は別のコマンドの別名なので、`.exe` まで書く）。鍵とパスワードは PowerShell の中で作り、キーボードで打たない。コマンドの履歴には変数の名前だけが残り、値は残らない。
 
@@ -23,20 +23,20 @@
    @{ login_id = 'tanaka'; display_name = '田中 太郎'; password = $pw } | ConvertTo-Json | Set-Content -Encoding utf8 body.json
    ```
 
-5. 呼ぶ。パスワードの設定し直しなら、パスを `/api/maint/admins/（番号）/reset-password` にする。番号の調べ方は 8.2。
+5. 呼ぶ。パスワードの設定し直しなら、パスを `/api/maint/admins/（番号）/reset-password` にする。番号の調べ方は api/maint.md#reset-password に書いた。
 
    ```powershell
    curl.exe -s -X POST https://（システムの URL）/api/maint/admins -H "Authorization: Bearer $env:MAINT_KEY" -H "Content-Type: application/json" --data-binary "@body.json"
    ```
 
 6. 応答が `{"ok":true,"data":{"id":…,"login_id":…,"display_name":…}}` であることを確かめる。`"ok":false` なら `error.code` を error-codes.md で引く。成功したら、`$pw` を表示して管理者に伝える（ADM-2 の制約により、作った人はパスワードを知ったままになる）。
-7. 後片付けをする。そのあと管理画面で `MAINT_KEY` を消す（auth.md 6「ふだんは消しておく」）。
+7. 後片付けをする。そのあと管理画面で `MAINT_KEY` を消す（auth.md#school-account「ふだんは消しておく」）。
 
    ```powershell
    Remove-Item body.json; Remove-Item Env:MAINT_KEY; Remove-Variable pw, b
    ```
 
-- Windows PowerShell 5.1 の `Set-Content -Encoding utf8` は、ファイルの先頭に BOM を付ける。台帳は本文を `request.text()` で読む。UTF-8 として読むときに先頭の BOM は除かれる（Fetch の仕様）ので、BOM があっても読める。台帳の層のテストで確かめる（8.3）。
+- Windows PowerShell 5.1 の `Set-Content -Encoding utf8` は、ファイルの先頭に BOM を付ける。台帳は本文を `request.text()` で読む。UTF-8 として読むときに先頭の BOM は除かれる（Fetch の仕様）ので、BOM があっても読める。台帳の層のテストで確かめる（api/maint.md#test-points）。
 - 本文をファイルで渡すのは、パスワードをコマンドの引数に書かないため。`--data-binary` はファイルのバイト列を変えずに送る。
 - macOS・Linux の端末なら、同じことを次のように書ける（鍵は `openssl rand -base64 32 | tr '+/' '-_' | tr -d '='` などで作る）。
 

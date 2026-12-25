@@ -1,4 +1,4 @@
-// 予約の管理（docs/design/detailed/api.md 8.37〜8.39。MNG-3, RSV-23, TIM-4, TIM-7, LOG-3, LOG-4）
+// 予約の管理（docs/design/detailed/api/admin-reservations.md。MNG-3, RSV-23, TIM-4, TIM-7, LOG-3, LOG-4）
 import { withAutoTransitions } from './auto.js';
 import { adminEvent, reservationColumns } from './event.js';
 import { reservationData } from './reservations.js';
@@ -14,7 +14,7 @@ import {
   updateReservationAdminFinished,
 } from '../store/reservations.js';
 
-// GET /api/admin/devices/{id}/reservations（api.md 8.37）。管理者の API なので学籍番号を返す（MNG-3。VIW-2 は当てはまらない）
+// GET /api/admin/devices/{id}/reservations（api/admin-reservations.md#list）。管理者の API なので学籍番号を返す（MNG-3。VIW-2 は当てはまらない）
 export function listDeviceReservationsForAdmin(context) {
   const result = withAutoTransitions(context, (sql) => {
     const device = findDevice(sql, context.params.id);
@@ -43,7 +43,7 @@ function recordStatusByAdmin(sql, { now, auth }, reservation, detail) {
   );
 }
 
-// POST /api/admin/reservations/{id}/cancel（api.md 8.38）。本文は {} で、項目は読まない
+// POST /api/admin/reservations/{id}/cancel（api/admin-reservations.md#cancel）。本文は {} で、項目は読まない
 export function cancelReservationByAdmin(context) {
   const result = withAutoTransitions(context, (sql) => {
     const reservation = findReservation(sql, context.params.id);
@@ -57,14 +57,14 @@ export function cancelReservationByAdmin(context) {
   return respond(result);
 }
 
-// POST /api/admin/reservations/{id}/finish（api.md 8.39）。終了時刻は受け取らない（MNG-3, TIM-4）。本文の end は読まない
+// POST /api/admin/reservations/{id}/finish（api/admin-reservations.md#finish）。終了時刻は受け取らない（MNG-3, TIM-4）。本文の end は読まない
 export function finishReservationByAdmin(context) {
   const result = withAutoTransitions(context, (sql) => {
     const reservation = findReservation(sql, context.params.id);
     const checked = checkAdminFinish({ reservation, nowMin: context.nowMin });
     if (!checked.ok) return checked;
     updateReservationAdminFinished(sql, reservation.id, checked.end, context.now);
-    // 予定していた終了時刻を before に残す（schema.md 2.3）
+    // 予定していた終了時刻を before に残す（schema.md#reservations）
     recordStatusByAdmin(sql, context, reservation, {
       from: 'in_use',
       to: 'admin_finished',

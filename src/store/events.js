@@ -1,4 +1,4 @@
-// 出来事の記録の表（docs/design/detailed/schema.md 2.9。LOG-1〜LOG-5）
+// 出来事の記録の表（docs/design/detailed/schema.md#events。LOG-1〜LOG-5）
 // 行を足すだけで、書き換えも削除もしない（LOG-2, LOG-5）
 
 // event：{ at, actor_kind, kind, detail, actor_admin_id?, reservation_id?, device_id?, user_id?, admin_id? }

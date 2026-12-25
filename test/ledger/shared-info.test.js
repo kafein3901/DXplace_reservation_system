@@ -1,4 +1,4 @@
-// 共有された情報の設定・変更（api.md 8.9・8.10）
+// 共有された情報の設定・変更（api/shared-info.md#set・api/shared-info.md#test-points）
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { sha256 } from '../../src/lib/hash.js';
 import {
@@ -198,7 +198,7 @@ describe('RSV-23 同時の設定', () => {
       const infos = sharedInfos(state);
       expect(infos).toHaveLength(2);
       // 1つずつ処理され、記録の版も行の順に並ぶ。どちらの応答が後に処理されたかは外から見分けられないので、
-      // 2行のハッシュが2つの値にそれぞれ当たることを確かめる（後の行が現在の値になるのは schema.md 2.6 の決まり）
+      // 2行のハッシュが2つの値にそれぞれ当たることを確かめる（後の行が現在の値になるのは schema.md#shared-infos の決まり）
       const versions = setEvents(state).map((e) => JSON.parse(e.detail).version);
       expect(versions).toEqual([infos[0].id, infos[1].id]);
       const hashes = await Promise.all([v1, v2].map(async (v) => hex(await sha256(v))));

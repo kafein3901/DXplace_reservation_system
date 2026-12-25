@@ -1,4 +1,4 @@
-// 応答の形（docs/design/detailed/api.md 1、error-codes.md 1）
+// 応答の形（docs/design/detailed/api.md#response、error-codes.md#rules）
 
 // コードの頭から HTTP の番号を決める。コードごとには変えない
 const STATUS_BY_PREFIX = {

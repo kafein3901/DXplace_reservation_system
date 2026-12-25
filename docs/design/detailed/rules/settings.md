@@ -1,27 +1,27 @@
 # 数値の変更の判定
 
-節の番号は [rules.md](../rules.md) の続きの番号で、文書の名前を付けない番号の参照は rules.md の節を指す。6.x がどの文書にあるかは rules.md 6 の表で引く。関数の形と、確かめる順、自動の変化は rules.md にある。
+関数の形と、確かめる順、自動の変化は rules.md にある。
 
-## 6.17 数値の変更（`src/lib/`・`src/rules/settings.js`。RSV-25, RSV-26, VIW-6）
+## 数値の変更（`src/lib/`・`src/rules/settings.js`。RSV-25, RSV-26, VIW-6） {#change}
 
-数値の項目の一覧（`max_count`・`grace_minutes`・`max_length_minutes`・`released_days`。schema.md 2.4）は `src/rules/settings.js` に定数 `SETTING_KEYS` として1か所に置き、`api/` の共4（`key` が一覧のどれかか）と store が使う。
+数値の項目の一覧（`max_count`・`grace_minutes`・`max_length_minutes`・`released_days`。schema.md#settings）は `src/rules/settings.js` に定数 `SETTING_KEYS` として1か所に置き、`api/` の共4（`key` が一覧のどれかか）と store が使う。
 
-段 1（`src/lib/`。1.2 の形）：
+段 1（`src/lib/`。rules.md#input-validation の形）：
 
 | 関数 | 手順 | `value` | コード |
 |---|---|---|---|
 | `validateSettingValue(key, v)` | (1) `Number.isSafeInteger(v)` が真で、1以上か確かめる。(2) `key` が `grace_minutes`・`max_length_minutes`（分）なら、さらに `Number.isSafeInteger(v * 60000)` が真か確かめる。`released_days`（日）なら、さらに `Number.isSafeInteger(v * 86400000)` が真か確かめる | `v` | `INPUT_SETTING_VALUE` |
 
 - 条件は要件の「1以上の整数」だけで、実用上の上限は置かない（RSV-25 の表）。上限を置くと要件にない条件になる。
-- 計算が正しく行える範囲を事実上の上限にする。件数は `Number.isSafeInteger` の範囲（6.4 の期生と同じ考え方）。分の2つは、ミリ秒に直して時刻に足す（5.1、6.10）ので、ミリ秒にしても正確に扱える範囲に限る。日の `released_days` も、ミリ秒に直して現在時刻から引く（6.21 の `releasedRange`）ので同じく限る。design-values.md には足さない（要件で「設計で定める」とされた値ではない）。
-- `released_days` の有効になる時刻も `nowMin` にする。ほかの3つと同じ仕組み（下の `decideSettingChange`）を使う。表示する時点の値を引く（3.1）ので、変更した後の表示から使われる（RSV-25 の表の下の注）。
-- `v` が数値でないとき（文字列、`null`、ない）は、この関数より前の共4 で `INPUT_BODY` にする（api.md 8.42）。小数・0・負の数・範囲を超える数は、ここで `INPUT_SETTING_VALUE`。
+- 計算が正しく行える範囲を事実上の上限にする。件数は `Number.isSafeInteger` の範囲（rules/users.md#input の期生と同じ考え方）。分の2つは、ミリ秒に直して時刻に足す（rules.md#due-transitions、rules/reservations.md#create）ので、ミリ秒にしても正確に扱える範囲に限る。日の `released_days` も、ミリ秒に直して現在時刻から引く（rules/view.md#remaining-and-released の `releasedRange`）ので同じく限る。design-values.md には足さない（要件で「設計で定める」とされた値ではない）。
+- `released_days` の有効になる時刻も `nowMin` にする。ほかの3つと同じ仕組み（下の `decideSettingChange`）を使う。表示する時点の値を引く（rules.md#setting-history）ので、変更した後の表示から使われる（RSV-25 の表の下の注）。
+- `v` が数値でないとき（文字列、`null`、ない）は、この関数より前の共4 で `INPUT_BODY` にする（api/settings.md#change）。小数・0・負の数・範囲を超える数は、ここで `INPUT_SETTING_VALUE`。
 
 操作ごとの関数（`src/rules/settings.js`）：
 
 | 関数 | 引数 |
 |---|---|
-| `currentSettings(settings, nowMin)` | `settings`：数値の履歴の全件（3.1） |
+| `currentSettings(settings, nowMin)` | `settings`：数値の履歴の全件（rules.md#setting-history） |
 | `decideSettingChange({ settings, key, value, nowMin })` | `settings`：同じ。`key`：`SETTING_KEYS` のどれか（共4 で確かめ済み）。`value`：段 1 を通った値 |
 
 - `currentSettings` は `{ max_count, grace_minutes, max_length_minutes, released_days }` を返す。それぞれ `settingAt(settings, key, nowMin)`。判定はなく、`{ ok }` の形にしない（GET の応答を組むためだけの関数）。
@@ -29,11 +29,11 @@
 
 決めたことと理由：
 
-- 有効になる時刻は `nowMin` にする（RSV-26）。`api/` は `change` のとき `effective_at = nowMin` の行を足す（api.md 8.42）。変更の前に自動の変化を反映するので、`nowMin` 以下に起きる変化は前の値で確定している（RSV-22「同じ時刻では自動の変化が先」）。
-- 猶予の変更を使うのは、開始時刻が `nowMin` 以降の予約だけである（RSV-26）。猶予は開始時刻の時点の値で引く（3.1）ので、開始を過ぎた予約は前の値のまま、開始が `nowMin` ちょうどの予約は変更後の値になる（`settingAt` が「以下」で引く）。このための処理は足さない。
-- 確保済みの予約には手を付けない（RSV-25）。件数・長さの上限を下げても、すでに確保した予約は取り消さず、上限を超えていても残る。利用開始は前倒しのときだけ長さを確かめ（6.14）、時間帯の変更は RSV-12 で緩める（6.13）ので、確保済みの予約はそのまま使える。下げた後の件数を超えている利用者は、件数が減るまで新しく確保できない（6.10 の段 7）。
-- 同じ値への変更は `unchanged` にする。行も記録も足さない（6.5・6.7 の `unchanged` と同じ）。
-- 同じ分の中で2回変えたときは、`effective_at` が同じ行が2つでき、番号の大きい行が勝つ（3.1）。その分の中で前の行の値を使った変化はない（猶予の終わりは開始時刻より後。5.2）ので、食い違わない。記録には2回とも残る。
+- 有効になる時刻は `nowMin` にする（RSV-26）。`api/` は `change` のとき `effective_at = nowMin` の行を足す（api/settings.md#change）。変更の前に自動の変化を反映するので、`nowMin` 以下に起きる変化は前の値で確定している（RSV-22「同じ時刻では自動の変化が先」）。
+- 猶予の変更を使うのは、開始時刻が `nowMin` 以降の予約だけである（RSV-26）。猶予は開始時刻の時点の値で引く（rules.md#setting-history）ので、開始を過ぎた予約は前の値のまま、開始が `nowMin` ちょうどの予約は変更後の値になる（`settingAt` が「以下」で引く）。このための処理は足さない。
+- 確保済みの予約には手を付けない（RSV-25）。件数・長さの上限を下げても、すでに確保した予約は取り消さず、上限を超えていても残る。利用開始は前倒しのときだけ長さを確かめ（rules/reservation-begin-finish.md#begin）、時間帯の変更は RSV-12 で緩める（rules/reservation-change.md#change）ので、確保済みの予約はそのまま使える。下げた後の件数を超えている利用者は、件数が減るまで新しく確保できない（rules/reservations.md#create の段 7）。
+- 同じ値への変更は `unchanged` にする。行も記録も足さない（rules/users.md#register-login-change・rules/devices.md#create-rename-delete の `unchanged` と同じ）。
+- 同じ分の中で2回変えたときは、`effective_at` が同じ行が2つでき、番号の大きい行が勝つ（rules.md#setting-history）。その分の中で前の行の値を使った変化はない（猶予の終わりは開始時刻より後。rules.md#reservations-from-store）ので、食い違わない。記録には2回とも残る。
 
 テストの観点：
 

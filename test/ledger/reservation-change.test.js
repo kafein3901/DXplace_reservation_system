@@ -1,4 +1,4 @@
-// 時間帯の変更（api.md 8.32・8.33。RSV-9〜RSV-12, RSV-3, RSV-6, RSV-23, TIM-6, LOG-3）。時計は 10:00:30（nowMin = 10:00）
+// 時間帯の変更（api/reservation-change.md#change・api/reservation-change.md#test-points。RSV-9〜RSV-12, RSV-3, RSV-6, RSV-23, TIM-6, LOG-3）。時計は 10:00:30（nowMin = 10:00）
 import { describe, expect, test } from 'vitest';
 import { T10, allEvents, codeOf, insertReservation, req, send, setSetting, setup, withLedger } from './helpers.js';
 import {

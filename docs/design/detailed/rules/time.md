@@ -1,10 +1,10 @@
 # 時刻の形式と日本時間
 
-節の番号は [rules.md](../rules.md) の続きの番号で、文書の名前を付けない番号の参照は rules.md の節を指す。6.x がどの文書にあるかは rules.md 6 の表で引く。関数の形と、確かめる順、自動の変化は rules.md にある。
+関数の形と、確かめる順、自動の変化は rules.md にある。
 
-## 6.8 時刻の形式と日本時間（`src/lib/time.js`。TIM-1〜TIM-4, TIM-6）
+## 時刻の形式と日本時間（`src/lib/time.js`。TIM-1〜TIM-4, TIM-6） {#formats}
 
-日本時間との換算はこのファイルだけで行う（time-and-concurrency.md 1）。受け渡しの形は screens-and-api.md 6。検証の関数は 1.2 の形で返す。引数が文字列でないことはここでは扱わない（`api/` が共4 で `INPUT_BODY` にする。日はクエリなので必ず文字列か `null`）。
+日本時間との換算はこのファイルだけで行う（time-and-concurrency.md#time-representation）。受け渡しの形は screens-and-api.md#time-format。検証の関数は rules.md#input-validation の形で返す。引数が文字列でないことはここでは扱わない（`api/` が共4 で `INPUT_BODY` にする。日はクエリなので必ず文字列か `null`）。
 
 | 関数・定数 | 手順 | `value` | コード |
 |---|---|---|---|
@@ -18,7 +18,7 @@
 - 戻して比べる。`02-30`・`13` 月・`24:00`・`10:60` などは `Date.UTC` が繰り上げてしまうので、形だけでは断れない。戻した文字列が違えば断る。0〜99年は `Date.UTC` が1900年代に読み替えるが、これも戻すと違うので断られる。
 - 秒は書けない形にする（TIM-3）。`10:00:00`・`10:00:00.000`・`Z` や `+09:00` の付いた値は (1) で断る。`<input type="datetime-local">` は既定の刻み（60秒）では秒を返さない。
 - 年は4桁にする。確保できるのは 9999-12-31T23:59 まで。RSV-5「どれだけ先の時間帯でも確保できる」は、この範囲で満たすとする。過去の年は形式としては受け付け、確保では段 4（`RULE_PAST`）で断る。予約状況は過去の日も見られる。
-- 日の範囲は `[parseDate(s), parseDate(s) + DAY_MS)` とする（time-and-concurrency.md 1、TIM-2）。日本に夏時間はないので、どの日も24時間。
+- 日の範囲は `[parseDate(s), parseDate(s) + DAY_MS)` とする（time-and-concurrency.md#time-representation、TIM-2）。日本に夏時間はないので、どの日も24時間。
 - `INPUT_DATE` を `INPUT_TIME` と分ける。予約状況の日と確保の時刻は別の入力欄で、画面の文を出し分けるため。
 
 テストの観点（部品の層）：

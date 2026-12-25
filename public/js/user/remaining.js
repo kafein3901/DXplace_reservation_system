@@ -1,4 +1,4 @@
-// 自分の予約の残りの時間（screens.md 3.7.1。VIW-7, TIM-1）
+// 自分の予約の残りの時間（screens/user.md#remaining。VIW-7, TIM-1）
 // 基準の時刻は、自分の予約の応答の now_ms に、受け取ってからの performance.now() の経過時間を足したもの。
 // 端末の時計の時刻（Date.now()・new Date()）は読まない
 import { displayRemaining, toMs } from '../time.js';

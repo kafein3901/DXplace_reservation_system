@@ -1,4 +1,4 @@
-// 試行を数える相手（docs/design/detailed/rules.md 6.2、docs/design/basic/auth.md 7。SEC-3）
+// 試行を数える相手（docs/design/detailed/rules/admins.md#input、docs/design/basic/auth.md#attempt-limits。SEC-3）
 // IPv4 はそのまま。IPv6 は先頭64ビット（4つの組）を省略せずに書き、/64 を付ける。
 // 値がない、読めないときは 'unknown'
 export function clientKey(ip) {

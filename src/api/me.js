@@ -1,4 +1,4 @@
-// 登録・ログイン・名前と期生の変更・自己紹介の保存（docs/design/detailed/api.md 8.15。USR-3〜USR-11, LOG-1）
+// 登録・ログイン・名前と期生の変更・自己紹介の保存（docs/design/detailed/api/me.md#endpoints。USR-3〜USR-11, LOG-1）
 // 端末と利用者は結びつけない（USR-3）
 import { userEvent } from './event.js';
 import { handleUserInput } from './user-input.js';
@@ -7,7 +7,7 @@ import { checkUserLogin, checkUserRegister, decideIntroChange, decideUserChange 
 import { insertEvent } from '../store/events.js';
 import { insertUser, updateUserIntro, updateUserProfile } from '../store/users.js';
 
-// 応答の data（api.md 8.15.1）
+// 応答の data（api/me.md#common）
 export function userData(user) {
   return {
     id: user.id,
@@ -30,12 +30,12 @@ function validateProfile(body, role) {
   return { ok: true, profile: { name: name.value, cohort: cohort.value } };
 }
 
-// POST /api/me/register（api.md 8.15.2）。いれば名前・期生が同じでも断る。
+// POST /api/me/register（api/me.md#register）。いれば名前・期生が同じでも断る。
 // 送られた intro は読まない（作った利用者は自己紹介を持たない）
 export function registerUser(context) {
   const { now } = context;
   return handleUserInput(context, {
-    fields: ['name'], // cohort の型は段 1 で確かめる（rules.md 6.4）
+    fields: ['name'], // cohort の型は段 1 で確かめる（rules/users.md#input）
     validate: validateProfile,
     decide: (sql, existing, { role, studentId, profile }) => {
       const checked = checkUserRegister(existing);
@@ -47,7 +47,7 @@ export function registerUser(context) {
   });
 }
 
-// POST /api/me/login（api.md 8.15.3）。引いて返すだけ。利用者の表には書かず、記録もしない
+// POST /api/me/login（api/me.md#login）。引いて返すだけ。利用者の表には書かず、記録もしない
 export function loginUser(context) {
   return handleUserInput(context, {
     decide: (sql, existing) => {
@@ -57,7 +57,7 @@ export function loginUser(context) {
   });
 }
 
-// POST /api/me/change（api.md 8.15.4）。名前・期生を置き換えるのはこの API だけ（USR-7）
+// POST /api/me/change（api/me.md#change）。名前・期生を置き換えるのはこの API だけ（USR-7）
 export function changeUser(context) {
   const { now } = context;
   return handleUserInput(context, {
@@ -68,7 +68,7 @@ export function changeUser(context) {
       if (!decided.ok) return decided;
       if (decided.action === 'unchanged') return accepted(existing);
       updateUserProfile(sql, existing.id, profile);
-      // 片方だけ変わっても両方の前後を入れる。学籍番号は入れない（api.md 8.15.1）
+      // 片方だけ変わっても両方の前後を入れる。学籍番号は入れない（api/me.md#common）
       const before = { name: existing.name, cohort: existing.cohort };
       insertEvent(sql, userEvent(now, { kind: 'user_renamed', user_id: existing.id, detail: { before, after: profile } }));
       return accepted({ ...existing, ...profile });
@@ -76,14 +76,14 @@ export function changeUser(context) {
   });
 }
 
-// 自己紹介の保存の action ごとの記録の種類（api.md 8.15.1）
+// 自己紹介の保存の action ごとの記録の種類（api/me.md#common）
 const INTRO_EVENT_KINDS = {
   register: 'user_intro_registered',
   change: 'user_intro_changed',
   delete: 'user_intro_deleted',
 };
 
-// POST /api/me/intro（api.md 8.15.5。USR-11）。空でなければ保存し、前後の空白を除いて空なら削除する。
+// POST /api/me/intro（api/me.md#intro。USR-11）。空でなければ保存し、前後の空白を除いて空なら削除する。
 // 同じ本文と、持たないのに空の保存（unchanged）では何も書かない。名前・期生は読まない
 export function saveIntro(context) {
   const { now } = context;
@@ -95,7 +95,7 @@ export function saveIntro(context) {
       if (!decided.ok) return decided;
       if (decided.action === 'unchanged') return accepted(existing);
       updateUserIntro(sql, existing.id, intro);
-      // 削除した本文も before に残す。学籍番号は入れない（api.md 8.15.1）
+      // 削除した本文も before に残す。学籍番号は入れない（api/me.md#common）
       insertEvent(
         sql,
         userEvent(now, {

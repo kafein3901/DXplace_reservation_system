@@ -1,4 +1,4 @@
-// 予約なしの利用（api.md 8.27・8.28）
+// 予約なしの利用（api/walk-ins.md#create・api/walk-ins.md#test-points）
 import { describe, expect, test } from 'vitest';
 import { T10, codeOf, insertReservation, req, send, setup, withLedger } from './helpers.js';
 import { DAY, STUDENT, TEACHER, at, body, dayReq, events, reservations, reserveReq, seed } from './reservation-helpers.js';

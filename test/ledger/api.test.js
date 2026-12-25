@@ -1,4 +1,4 @@
-// 共通の流れ（api.md 3・4・7）。特定の API に頼らず、テスト用の経路の表を handle に渡して確かめる
+// 共通の流れ（api.md#worker-and-ledger・api.md#common-checks・api.md#test-points）。特定の API に頼らず、テスト用の経路の表を handle に渡して確かめる
 import { exports } from 'cloudflare:workers';
 import { describe, expect, test } from 'vitest';
 import { ok, refuse } from '../../src/api/respond.js';
@@ -153,7 +153,7 @@ describe('API 本文（共4）', () => {
   });
 });
 
-describe('API ヘッダ（api.md 1）', () => {
+describe('API ヘッダ（api.md#response）', () => {
   test.each([
     ['成功', 'POST', '/api/test/echo', 200],
     ['断る', 'POST', '/api/test/refuse', 409],
@@ -176,7 +176,7 @@ describe('API ヘッダ（api.md 1）', () => {
   });
 });
 
-describe('API 例外（api.md 1）', () => {
+describe('API 例外（api.md#response）', () => {
   test('API 処理の途中で例外が起きると 500 と { ok: false } を返し、表に何も書かれていない', async () => {
     await withLedger(async (ledger, state) => {
       const response = await ledger.handle(request('POST', '/api/test/throw', { body: {} }), fixedClock(T10), ROUTES);
@@ -202,7 +202,7 @@ describe('API 例外（api.md 1）', () => {
   });
 });
 
-describe('API 時計（time-and-concurrency.md 2）', () => {
+describe('API 時計（time-and-concurrency.md#current-time）', () => {
   test('API 1つの要求で clock() は1回だけ呼ばれ、now と秒を切り捨てた nowMin を渡す（TIM-4）', async () => {
     await withLedger(async (ledger) => {
       const clock = fixedClock(T10 + 59_999);
@@ -231,7 +231,7 @@ describe('API 時計（time-and-concurrency.md 2）', () => {
   });
 });
 
-describe('API Worker（api.md 3.1）', () => {
+describe('API Worker（api.md#worker）', () => {
   test('API パスが /api/ で始まらなければ、Worker が NOT_FOUND_API を返す', async () => {
     const response = await exports.default.fetch(new Request(`${ORIGIN}/index.html`));
     expect(await json(response)).toEqual({ status: 404, body: { ok: false, error: { code: 'NOT_FOUND_API' } } });

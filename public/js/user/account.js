@@ -1,4 +1,4 @@
-// ログイン・登録・自分の情報・ログアウト（screens.md 3.3。USR-3〜USR-11）
+// ログイン・登録・自分の情報・ログアウト（screens/user.md#account。USR-3〜USR-11）
 import { messageFor } from '../messages.js';
 import { currentScreen, setMessage } from '../screen.js';
 import { cancelAutoLogin, identity, setUser, startAutoLogin, user } from './current-user.js';
@@ -31,7 +31,7 @@ function selectRole(form, role) {
   for (const radio of form.querySelectorAll('input[name="role"]')) radio.checked = radio.value === role;
 }
 
-// 送る前に確かめるのは、空の欄と、期生が数でないことだけ（screens.md 2.9）。
+// 送る前に確かめるのは、空の欄と、期生が数でないことだけ（screens.md#client-validation）。
 // その画面にある欄だけを渡す（ない欄は undefined）。role は生徒か教員かで、期生を見るかを決めるのにも使う。
 // 問題があれば文を、なければ null を返す
 function checkFields({ role, studentId, name, cohort }) {
@@ -48,7 +48,7 @@ function checkFields({ role, studentId, name, cohort }) {
 // 名前と期生の送る値。名前は欄の値のまま送る（前後の空白は台帳が除く）。教員は期生を送らない
 const profileBody = (role, name, cohort) => (role === 'student' ? { name, cohort: Number(cohort) } : { name });
 
-// ---- 自動のログイン（screens.md 2.10。USR-8） ----
+// ---- 自動のログイン（screens.md#client-storage。USR-8） ----
 
 // 覚えた識別の組で POST /api/me/login を呼ぶ。応答を待たずに画面を出す（空きの一覧の表示を待たせない）
 export function loginRemembered(remembered) {
@@ -68,9 +68,9 @@ export function loginRemembered(remembered) {
   });
 }
 
-// ---- ログインと登録（screens.md 3.3.1〜3.3.3） ----
+// ---- ログインと登録（screens/user.md#account-common・screens/user.md#login・screens/user.md#register） ----
 
-// 成功したら（screens.md 2.10）：チェックがあれば覚えた内容を応答の識別の組で置き換え、なければ消す（同じ利用者でも消す）。
+// 成功したら（screens.md#client-storage）：チェックがあれば覚えた内容を応答の識別の組で置き換え、なければ消す（同じ利用者でも消す）。
 // チェックは外す。覚えた行き先か予約状況を出し、そこに文を出す
 function enterAs(data, rememberBox) {
   cancelAutoLogin();
@@ -89,7 +89,7 @@ loginForm.addEventListener('submit', async (event) => {
   event.preventDefault();
   setMessage('login', '', null);
   const role = selectedRole(loginForm);
-  // 学籍番号は前後の空白だけ除く。全角・大文字は台帳がそろえる（screens.md 3.3.1）
+  // 学籍番号は前後の空白だけ除く。全角・大文字は台帳がそろえる（screens/user.md#account-common）
   const studentId = loginStudentIdField.value.trim();
   const problem = checkFields({ role, studentId });
   if (problem !== null) return setMessage('login', problem, 'error');
@@ -101,7 +101,7 @@ loginForm.addEventListener('submit', async (event) => {
   enterAs(result.data, loginRemember);
 });
 
-// 「初めて使う人は登録」：登録の欄が空なら、生徒か教員か・学籍番号を写す。覚えた行き先はそのまま（screens.md 3.3.2）
+// 「初めて使う人は登録」：登録の欄が空なら、生徒か教員か・学籍番号を写す。覚えた行き先はそのまま（screens/user.md#login）
 document.getElementById('login-to-register').addEventListener('click', () => {
   const loginRole = selectedRole(loginForm);
   if (selectedRole(registerForm) === null && loginRole !== null) {
@@ -112,10 +112,10 @@ document.getElementById('login-to-register').addEventListener('click', () => {
   show('register');
 });
 
-// 「ログインに戻る」：覚えた行き先はそのまま（screens.md 3.3.3）
+// 「ログインに戻る」：覚えた行き先はそのまま（screens/user.md#register）
 document.getElementById('register-to-login').addEventListener('click', () => show('login'));
 
-// 登録で教員を選んでいる間は期生の欄を隠す（値は残す。screens.md 3.3.1）
+// 登録で教員を選んでいる間は期生の欄を隠す（値は残す。screens/user.md#account-common）
 for (const radio of registerForm.querySelectorAll('input[name="role"]')) {
   radio.addEventListener('change', () => {
     registerCohortLabel.hidden = selectedRole(registerForm) === 'teacher';
@@ -134,7 +134,7 @@ registerForm.addEventListener('submit', async (event) => {
 
   const body = { role, student_id: studentId, ...profileBody(role, name, cohort) };
   const result = await submitWith(registerForm, '/api/me/register', body);
-  // RULE_USER_DUPLICATE でも自動ではログインしない（screens.md 3.3.3）
+  // RULE_USER_DUPLICATE でも自動ではログインしない（screens/user.md#register）
   if (!result.ok) return showError(result.code);
   // ログインの画面の欄も応答の値に置き換える
   selectRole(loginForm, result.data.role);
@@ -142,7 +142,7 @@ registerForm.addEventListener('submit', async (event) => {
   enterAs(result.data, registerRemember);
 });
 
-// ---- 自分の情報（screens.md 3.3.4） ----
+// ---- 自分の情報（screens/user.md#profile） ----
 
 function fillChangeForm() {
   changeNameField.value = user.name;
@@ -204,7 +204,7 @@ onProfileSubmit(
   },
 );
 
-// 欄の値をそのまま送る。空でも送り、空なら削除になる（screens.md 2.9。USR-11）
+// 欄の値をそのまま送る。空でも送り、空なら削除になる（screens.md#client-validation。USR-11）
 onProfileSubmit(
   introForm,
   '/api/me/intro',
@@ -221,7 +221,7 @@ defineScreen('profile', {
   },
 });
 
-// ---- ログアウト（screens.md 3.1。USR-3, USR-8） ----
+// ---- ログアウト（screens/user.md#overview。USR-3, USR-8） ----
 
 // 確かめずに行い、台帳は呼ばない
 document.getElementById('logout').addEventListener('click', () => {

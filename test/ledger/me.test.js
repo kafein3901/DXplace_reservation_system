@@ -1,4 +1,4 @@
-// 登録・ログイン・名前と期生の変更（api.md 8.15・8.17）
+// 登録・ログイン・名前と期生の変更（api/me.md#endpoints・api/me.md#test-points）
 import { describe, expect, test } from 'vitest';
 import {
   COOKIE_ATTRIBUTES,

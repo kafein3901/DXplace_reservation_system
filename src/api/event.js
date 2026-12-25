@@ -1,4 +1,4 @@
-// 出来事の記録の列の組み立て（docs/design/detailed/schema.md 2.9。LOG-1, LOG-3, LOG-4）
+// 出来事の記録の列の組み立て（docs/design/detailed/schema.md#events。LOG-1, LOG-3, LOG-4）
 
 // 利用者の操作。at は秒を切り捨てない時刻（TIM-5）
 export function userEvent(now, event) {

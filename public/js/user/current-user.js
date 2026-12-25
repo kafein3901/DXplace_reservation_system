@@ -1,4 +1,4 @@
-// 操作する利用者（screens.md 3.1。USR-3, USR-9）
+// 操作する利用者（screens/user.md#overview。USR-3, USR-9）
 // ほかのモジュールは user を読むだけで、変えるのはこのファイルの関数だけ
 
 // 登録・ログイン・名前と期生の変更・自己紹介の保存の応答の { role, student_id, name, cohort, intro }。なければ null。
@@ -15,7 +15,7 @@ export function onUserChange(clear) {
   clearPrevious = clear;
 }
 
-// 利用者を応答の利用者で置き換え（null なら消し）、上の帯を直す（screens.md 3.3.1）
+// 利用者を応答の利用者で置き換え（null なら消し）、上の帯を直す（screens/user.md#account-common）
 export function setUser(data) {
   const previous = user;
   user =
@@ -43,7 +43,7 @@ function renderUserLabel() {
 // API に送る識別の組
 export const identity = () => ({ role: user.role, student_id: user.student_id });
 
-// ---- 自動のログイン（screens.md 2.10。USR-8） ----
+// ---- 自動のログイン（screens.md#client-storage。USR-8） ----
 
 // 自動のログインの応答を待っている間の Promise。待っていなければ null
 export let autoLogin = null;

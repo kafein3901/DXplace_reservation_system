@@ -1,4 +1,4 @@
-// 管理者の作成・パスワードの設定し直し・削除（rules.md 6.1）
+// 管理者の作成・パスワードの設定し直し・削除（rules/admins.md#decisions-on-admins）
 import { describe, expect, test } from 'vitest';
 import { checkAdminCreate, checkAdminDelete, checkAdminPasswordReset } from '../../src/rules/admins.js';
 

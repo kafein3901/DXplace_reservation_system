@@ -1,10 +1,10 @@
 # 予約なしの利用の判定
 
-節の番号は [rules.md](../rules.md) の続きの番号で、文書の名前を付けない番号の参照は rules.md の節を指す。6.x がどの文書にあるかは rules.md 6 の表で引く。関数の形と、確かめる順、自動の変化は rules.md にある。
+関数の形と、確かめる順、自動の変化は rules.md にある。
 
-## 6.11 予約なしの利用（`src/rules/reservations.js`。RSV-17, RSV-20, RSV-3, RSV-6, TIM-4, TIM-6）
+## 予約なしの利用（`src/rules/reservations.js`。RSV-17, RSV-20, RSV-3, RSV-6, TIM-4, TIM-6） {#create}
 
-要件ごとの関数（2）を1つ足す。ほかは 6.10 の関数を使う。
+要件ごとの関数（rules.md#two-steps）を1つ足す。ほかは rules/reservations.md#create の関数を使う。
 
 | 関数 | 段 | 確かめること | コード |
 |---|---|---|---|
@@ -14,7 +14,7 @@
 
 | 関数 | 引数 |
 |---|---|
-| `checkWalkIn({ user, device, end, nowMin, settings, deviceActive })` | `user`・`device`・`settings`・`deviceActive`：`checkReserve`（6.10）と同じ。`end`：6.8 で直したミリ秒。開始時刻は受け取らない |
+| `checkWalkIn({ user, device, end, nowMin, settings, deviceActive })` | `user`・`device`・`settings`・`deviceActive`：`checkReserve`（rules/reservations.md#create）と同じ。`end`：rules/time.md#formats で直したミリ秒。開始時刻は受け取らない |
 
 | 段 | 確かめること | コード |
 |---|---|---|
@@ -27,7 +27,7 @@
 | 7 | なし（件数に数えない。RSV-17） | ― |
 | 8 | `checkVacant(deviceActive, nowMin)` → `checkOverlap(deviceActive, nowMin, end, null)` | `RULE_DEVICE_BUSY` → `RULE_OVERLAP` |
 
-受け付けるときは `{ ok: true, start: nowMin }` を返す（1.1 の「ルールで決まる値」。TIM-4）。`api/` はこの `start` をそのまま `start_at` に書く。
+受け付けるときは `{ ok: true, start: nowMin }` を返す（rules.md#return-value の「ルールで決まる値」。TIM-4）。`api/` はこの `start` をそのまま `start_at` に書く。
 
 - 開始時刻は `nowMin` で、入力から受け取らない（RSV-17, TIM-4, RSV-24）。開始が `nowMin` なので `checkStartNotPast` は必ず通り、呼ばない。
 - 段 5 を確かめない。開始が `nowMin` なので、段 4 の `end > nowMin` を通れば `end > start` は必ず成り立ち、`RULE_TIME_ORDER` で断ることがない。テストで断る場合を作れない判定を置かない。
@@ -35,8 +35,8 @@
 - `RULE_DEVICE_BUSY` は `RULE_DEVICE_IN_USE`（MNG-2）と別にする。空いていないのは利用中の予約に限らず、現在時刻を含む予約済（猶予の間で利用開始の前）でも空いていない。
 - 自分の予約が現在時刻にかかっていても `RULE_DEVICE_BUSY` にする。RSV-3 は同じ人の予約どうしも含む。自分の予約なら利用開始を使う（画面の案内は screens.md）。
 - 件数を数えない（RSV-17）。利用者の予約は引かず、上限もない。同じ人が別の機器で同時に予約なしの利用をすることは妨げない（RSV-3「別の機器であれば」）。
-- 長さの上限は `nowMin` の時点の値を使う（3.1、RSV-6）。
-- 自動の変化を反映した後のデータで判定する（5.3）。終了時刻がちょうど `nowMin` の利用中、猶予の終わりがちょうど `nowMin` の予約済は、すでに解放されていて妨げない（RSV-22）。
+- 長さの上限は `nowMin` の時点の値を使う（rules.md#setting-history、RSV-6）。
+- 自動の変化を反映した後のデータで判定する（rules.md#preconditions）。終了時刻がちょうど `nowMin` の利用中、猶予の終わりがちょうど `nowMin` の予約済は、すでに解放されていて妨げない（RSV-22）。
 
 テストの観点（ルールの層）。時刻は例として `nowMin` = 10:00、長さの上限は初期値（1440分）：
 

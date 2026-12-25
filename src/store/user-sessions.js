@@ -1,4 +1,4 @@
-// 利用を始めた証明の表（docs/design/detailed/schema.md 2.7。USR-2, ADM-3）
+// 利用を始めた証明の表（docs/design/detailed/schema.md#user-sessions。USR-2, ADM-3）
 // 行は消さず、書き換えもしない。共有された情報の版が変わると、古い版の行は利用者の API で AUTH_REVOKED になる
 import { findOne } from './query.js';
 

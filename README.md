@@ -48,6 +48,7 @@ npm test
 | `src/lib/` | 時刻、入力の検証、ハッシュ、Cookie |
 | `public/` | 利用者の画面（`index.html`）と管理者の画面（`admin.html`） |
 | `test/` | 自動テスト。`src/` と同じ分け方にする |
+| `scripts/` | 文書とコードの参照が切れていないかを確かめるスクリプト。`npm test` の最初に動く |
 
 ## 文書
 
@@ -57,4 +58,4 @@ npm test
 | [docs/design/README.md](docs/design/README.md) | どう作られているか、なぜそうしたかを知りたいとき。設計文書の目次 |
 | [docs/progress.md](docs/progress.md) | いまのバージョンと、残っていることを知りたいとき |
 
-デプロイは GitHub Actions だけが行い、手元からは行わない。ブランチの使い方とデプロイの流れは [testing-and-deploy.md](docs/design/basic/testing-and-deploy.md) 2 に書いた。
+デプロイは GitHub Actions だけが行い、手元からは行わない。ブランチの使い方とデプロイの流れは [testing-and-deploy.md#release-flow](docs/design/basic/testing-and-deploy.md) に書いた。

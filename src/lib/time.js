@@ -1,11 +1,11 @@
-// 時刻（docs/design/detailed/rules.md 6.8、docs/design/basic/time-and-concurrency.md 1・2）
+// 時刻（docs/design/detailed/rules/time.md#formats、docs/design/basic/time-and-concurrency.md#time-representation・docs/design/basic/time-and-concurrency.md#current-time）
 // 時刻はすべて 1970-01-01 00:00 UTC からのミリ秒の整数で扱う。日本時間との換算はこのファイルだけで行う
 
 export const MINUTE_MS = 60_000;
 export const DAY_MS = 86_400_000;
 export const JST_OFFSET_MS = 32_400_000; // 9時間
 
-// 日本時間の YYYY-MM-DDTHH:mm にする。秒以下は書かない（rules.md 6.8。TIM-1）
+// 日本時間の YYYY-MM-DDTHH:mm にする。秒以下は書かない（rules/time.md#formats。TIM-1）
 export function formatDateTime(ms) {
   return new Date(ms + JST_OFFSET_MS).toISOString().slice(0, 16);
 }
@@ -46,7 +46,7 @@ export function floorMinute(ms) {
   return Math.floor(ms / MINUTE_MS) * MINUTE_MS;
 }
 
-// 試行を数える10分の区切りの始まり（rules.md 6.3、auth.md 7。SEC-3）。始まりを含む
+// 試行を数える10分の区切りの始まり（rules/auth.md#auth-and-limits、auth.md#attempt-limits。SEC-3）。始まりを含む
 export const ATTEMPT_WINDOW_MS = 600_000;
 
 export function windowStart(now) {

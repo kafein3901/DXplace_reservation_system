@@ -1,4 +1,4 @@
-// 管理者の画面からの管理者のアカウント（api.md 8.44〜8.48。ADM-2, ADM-1, RSV-23, RSV-21, LOG-2, LOG-4）。
+// 管理者の画面からの管理者のアカウント（api/admins.md。ADM-2, ADM-1, RSV-23, RSV-21, LOG-2, LOG-4）。
 // 時計は 10:00:30（nowMin = 10:00）
 import { describe, expect, test } from 'vitest';
 import { PBKDF2_ITERATIONS } from '../../src/lib/hash.js';

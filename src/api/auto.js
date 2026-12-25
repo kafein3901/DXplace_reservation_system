@@ -1,4 +1,4 @@
-// 自動の変化の反映と書き込み（docs/design/detailed/api.md 3.5。RSV-13, RSV-16, RSV-19, RSV-21, LOG-3）
+// 自動の変化の反映と書き込み（docs/design/detailed/api.md#auto-transition-writes。RSV-13, RSV-16, RSV-19, RSV-21, LOG-3）
 import { reservationColumns } from './event.js';
 import { dueTransitions } from '../rules/transitions.js';
 import { insertEvent } from '../store/events.js';
@@ -22,14 +22,14 @@ export function applyAutoTransitions(sql, nowMin) {
   // 返された順（起きる時刻の順、同じなら番号の順）に1件ずつ
   for (const { reservationId, to, at } of dueTransitions(candidates, listSettings(sql), nowMin)) {
     const reservation = byId.get(reservationId);
-    // 確保を解かれた時刻も記録の at も、ルール上の時刻にする（RSV-21、schema.md 2.3）
+    // 確保を解かれた時刻も記録の at も、ルール上の時刻にする（RSV-21、schema.md#reservations）
     updateReservationStatus(sql, reservationId, to, at);
     insertEvent(sql, {
       at,
       actor_kind: 'auto',
       kind: 'reservation_status',
       ...reservationColumns(reservation),
-      // 時刻を書き換えないので start_at・end_at は入れない（schema.md 2.9）
+      // 時刻を書き換えないので start_at・end_at は入れない（schema.md#events）
       detail: { from: reservation.status, to },
     });
   }

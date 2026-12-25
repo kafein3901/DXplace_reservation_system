@@ -1,4 +1,4 @@
-// 共3：認証（docs/design/detailed/api.md 4・6.1、docs/design/basic/auth.md 1）
+// 共3：認証（docs/design/detailed/api.md#common-checks・docs/design/detailed/api.md#maint-key、docs/design/basic/auth.md#entrances）
 // 準備（await が要る）と、同期の区間での確かめ方を分ける
 import { attemptOf, checkAttempts, countFailure } from './attempts.js';
 import { ADMIN_COOKIE, USER_COOKIE, isTokenFormat, readCookie } from '../lib/cookie.js';
@@ -14,9 +14,9 @@ export const MIN_MAINT_KEY_LENGTH = 43;
 
 const BEARER = 'Bearer ';
 
-// 準備（api.md 3.3 の 2）。保守用の API では、鍵とヘッダの値の SHA-256 を求める（api.md 6.1）。
+// 準備（api.md#route-table の 2）。保守用の API では、鍵とヘッダの値の SHA-256 を求める（api.md#maint-key）。
 // 管理者・利用者の API では、Cookie の値とその SHA-256 を求める。形が違う値は Cookie がないものとする
-// （api.md 8.5 の 1・8.12 の 1）
+// （api/admin-auth.md#proof の 1・api/session.md#proof の 1）
 export async function prepareAuth(kind, request, env) {
   if (kind === 'admin') return prepareCookie(request, ADMIN_COOKIE);
   if (kind === 'user') return prepareUserCookie(request);
@@ -52,7 +52,7 @@ export function checkAuth(kind, { storage, request, prepared, now }) {
   }
 }
 
-// 保守用の鍵（api.md 6.1。ADM-2, SEC-3）。未設定 → 試行の上限 → 鍵の順
+// 保守用の鍵（api.md#maint-key。ADM-2, SEC-3）。未設定 → 試行の上限 → 鍵の順
 function checkMaint(storage, request, prepared, now) {
   // 1. 未設定は試行にならないので数えない
   if (!prepared.enabled) return { ok: false, code: 'AUTH_MAINT_DISABLED' };
@@ -70,7 +70,7 @@ function checkMaint(storage, request, prepared, now) {
   return { ok: true };
 }
 
-// 管理者の証明（api.md 8.5 の 2。ADM-2）。失敗として数えない
+// 管理者の証明（api/admin-auth.md#proof の 2。ADM-2）。失敗として数えない
 function checkAdmin(sql, prepared) {
   const session = prepared.tokenHash === null ? null : findAdminSessionByHash(sql, prepared.tokenHash);
   const admin = session === null ? null : findAdminById(sql, session.admin_id);
@@ -85,13 +85,13 @@ async function prepareCookie(request, name) {
   return { token, tokenHash: await sha256(token) };
 }
 
-// 利用者の Cookie の準備（api.md 8.12 の 1）。利用の開始（8.11）と GET /api/session（8.13）でも使う
+// 利用者の Cookie の準備（api/session.md#proof の 1）。利用の開始（api/session.md#start）と GET /api/session（api/session.md#status）でも使う
 export function prepareUserCookie(request) {
   return prepareCookie(request, USER_COOKIE);
 }
 
-// 利用者の証明（api.md 8.12 の 2。USR-2, ADM-3）。失敗として数えない。
-// 利用の開始の有効な証明の確認（8.11）と GET /api/session（8.13）でも使う
+// 利用者の証明（api/session.md#proof の 2。USR-2, ADM-3）。失敗として数えない。
+// 利用の開始の有効な証明の確認（api/session.md#start）と GET /api/session（api/session.md#status）でも使う
 export function checkUserCookie(sql, prepared) {
   const session = prepared.tokenHash === null ? null : findUserSessionByHash(sql, prepared.tokenHash);
   const current = findCurrentSharedInfo(sql);

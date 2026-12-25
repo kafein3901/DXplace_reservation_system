@@ -1,11 +1,11 @@
 # テストとデプロイ
 
 - 関係する要件：NFR-4, RSV-27, PRE-2, PRE-5, PRE-11, NFR-1, NFR-2, LOG-2, LOG-5
-- 前提：[platform-selection.md](platform-selection.md)（Vitest、`@cloudflare/vitest-plugin`、wrangler、GitHub Actions）、[architecture.md](architecture.md) 4（コードの分け方）、[time-and-concurrency.md](time-and-concurrency.md) 5（テストでの時刻の差し替え）
+- 前提：[platform-selection.md](platform-selection.md)（Vitest、`@cloudflare/vitest-plugin`、wrangler、GitHub Actions）、[architecture.md#code-layout](architecture.md)（コードの分け方）、[time-and-concurrency.md#test-clock](time-and-concurrency.md)（テストでの時刻の差し替え）
 
-## 決定
+## 決定 {#decisions}
 
-### 1. 自動テストの層
+### 自動テストの層 {#test-layers}
 
 | 層 | 対象 | 書き方 | 主に確かめること |
 |---|---|---|---|
@@ -18,7 +18,9 @@
 - 同時の操作（RSV-23）は、複数のリクエストを待たずに続けて送り（`Promise.all`）、すべての応答が返った後の表の中身が RSV-23 の挙げる条件に反しないことを確かめる。対象は、重なる確保（RSV-3）、件数の上限（RSV-4）、利用中の機器の削除（MNG-2）、最後の管理者の削除（ADM-2）、機器の名前と管理者の ID の重複（MNG-1, ADM-2）。どちらが通るかは決めず、「通るのは一方だけ」を確かめる。
 - テストはそれぞれ空の台帳から始める（台帳の層のテストは、テストごとに `newUniqueId()` で新しい台帳を作る）。前のテストの結果に左右されない。
 
-#### テストの名前
+- 文書とコードの参照の検査（`scripts/check-docs.js`）は、これらの層のテストの前に `npm test` の中で動く。決まりは design/README.md「文書の書き方」に書いてある。Workers の実行環境ではファイルを読めないので、Vitest のテストにせず Node.js のスクリプトにする。
+
+#### テストの名前 {#test-names}
 
 要件の ID を先頭に置き、受け付けるか断るかと、その条件を書く。
 
@@ -31,17 +33,17 @@ describe('RSV-3 同じ機器で重なる予約は確保できない', () => {
 
 ID で検索すれば、その要件のテストがすべて見つかる。
 
-#### 自動テストにしないもの
+#### 自動テストにしないもの {#not-automated}
 
 | もの | 確かめ方 | 理由 |
 |---|---|---|
-| 画面の動き | 管理役（AI）が手元の `wrangler dev` とブラウザで操作して、結合テストとして確かめる。開発者は受け入れテストを行う（下の 5） | 画面を動かすテストの道具（Playwright など）が増える。ルールの判定はサーバ側にあり（USR-1, RSV-24）、画面はそれを表示するだけ |
+| 画面の動き | 管理役（AI）が手元の `wrangler dev` とブラウザで操作して、結合テストとして確かめる。開発者は受け入れテストを行う（#environments） | 画面を動かすテストの道具（Playwright など）が増える。ルールの判定はサーバ側にあり（USR-1, RSV-24）、画面はそれを表示するだけ |
 | 対応環境（NFR-1） | 開発者がテスト用の Worker を、iOS の Safari、Android の Chrome、PC の Chrome と Edge で開いて、手で確かめる | 実機でしか確かめられない |
 | 性能（NFR-2） | 開発者がテスト用の Worker で、要件どおり、校内で手持ちのスマートフォンで各操作を10回測る | 要件が測り方を定めている。実機と校内の回線が要る |
 
 画面の確認の手順（何をどの順に試すか）は、詳細設計で一覧にする。
 
-### 2. 変更から反映までの流れ（NFR-4）
+### 変更から反映までの流れ（NFR-4） {#release-flow}
 
 作業は `feature/<名前>` ブランチで行い、`dev` に取り込む。`dev` はテスト用の Worker に、`main` は本番の Worker に反映する。
 
@@ -81,7 +83,7 @@ feature で変更 → npm test → feature を push → dev にマージ → dev
 
 `wrangler-action`（Cloudflare が配る GitHub Actions の部品）は使わず、`npx wrangler deploy` を直接呼ぶ。使う道具が1つ減り、手元で打つコマンドと同じなので読みやすい（PRE-5）。
 
-### 3. 版をそろえる
+### 版をそろえる {#pinned-versions}
 
 | もの | そろえ方 | 理由 |
 |---|---|---|
@@ -89,35 +91,35 @@ feature で変更 → npm test → feature を push → dev にマージ → dev
 | npm のパッケージ | `package-lock.json` をコミットし、CI は `npm ci` で入れる | 同上 |
 | Workers の動き | `wrangler.jsonc` の `compatibility_date` を固定する | 基盤の更新で動きが変わらないように。上げるときはテストを通してから |
 
-### 4. 台帳の表の変更
+### 台帳の表の変更 {#schema-changes}
 
 - 最初のデプロイでは、`wrangler.jsonc` の `migrations` に、台帳のクラスを SQLite を使う DO として登録する（`new_sqlite_classes`）。
-- 表の変更は、architecture.md 7 のとおり、台帳がスキーマの版を持ち、起動したときに足りない変更を順に適用する。変更は「列や表を足す」形にし、既存の列を消したり意味を変えたりしない（LOG-5、FUT の受け入れ）。
+- 表の変更は、architecture.md#future-changes のとおり、台帳がスキーマの版を持ち、起動したときに足りない変更を順に適用する。変更は「列や表を足す」形にし、既存の列を消したり意味を変えたりしない（LOG-5、FUT の受け入れ）。
 - 前の版に戻したときに、新しい表・列があっても古いコードが動くよう、上の「足す形」を守る。
 
 表の変更を適用する手順そのものもテストする（空の台帳から最新の版まで、と、1つ前の版から最新の版まで）。
 
-### 5. 環境
+### 環境 {#environments}
 
 | 環境 | Worker の名前 | 反映するもの | 使い方 |
 |---|---|---|---|
 | 手元（`wrangler dev`） | — | 手元のコード | 開発と、実装の途中の画面の確認と、管理役（AI）がブラウザで行う結合テスト。台帳は手元に作られる |
 | テスト用 | `dxplace-reservation-system-test`（`*.workers.dev`） | `dev` | 開発者が行う対応環境（NFR-1）と性能（NFR-2）の確認と、受け入れテスト。対応環境と性能は実機と校内の回線が要るので、ここで確かめる。テストのデータはここに置き、本番の台帳に残さない（LOG-2、LOG-5） |
-| 本番 | `dxplace-reservation-system`（`*.workers.dev`） | `main` | 稼働中のシステム。v0.1.0 では作らない（上の 2） |
+| 本番 | `dxplace-reservation-system`（`*.workers.dev`） | `main` | 稼働中のシステム。v0.1.0 では作らない（#release-flow） |
 
 - 2つとも学校のアカウント（PRE-11）に置く。API トークンは1つで済む。
   - 一時の措置として、学校のアカウントへのデプロイが通るまでの間、テスト用の Worker は開発者の個人のアカウントに置く。GitHub のシークレット（`CLOUDFLARE_API_TOKEN`・`CLOUDFLARE_ACCOUNT_ID`）を個人のアカウントのものにするだけで、コードと `wrangler.jsonc` は変えない。本番の Worker は個人のアカウントに置かない（v0.1.0 では作らない）。学校のアカウントに移すときは、シークレットを置き直し、`MAINT_KEY` を新しく置く。テスト用の台帳は移さない（テストのデータなので、移した先は空から始める）。この間は PRE-11 から外れる（下の「残るリスク」）。
 - 設定は `wrangler.jsonc` の環境 `env.test` で分ける。名前は wrangler が `（上の名前）-test` を付ける。`durable_objects` と `migrations` は環境に引き継がれないので、`env.test` の中に同じものを書く。`main`・`assets`・`compatibility_date` は上の値を引き継ぐ。
 - 台帳は Worker ごとに別になる。DO は Worker ごとに作られるので、テスト用と本番のデータは混ざらない。テスト用の台帳を空に戻す手順は v0.1.0 では作らない（最初のデプロイでは空なので、結合テストの段 1 から始められる）。要るようになったら決める。
-- `MAINT_KEY` は、Worker ごとにシークレットとして置き、値は別にする（api.md 6.2 の 1 の手順で作る）。テスト用の値が漏れても本番に響かない。設定は管理画面か `npx wrangler secret put MAINT_KEY --env test`（本番は `--env` なし）で行い、ふだんは消しておく（auth.md 6）。GitHub のシークレットには置かない（デプロイのジョブは使わない）。
+- `MAINT_KEY` は、Worker ごとにシークレットとして置き、値は別にする（api.md#maint-steps の 1 の手順で作る）。テスト用の値が漏れても本番に響かない。設定は管理画面か `npx wrangler secret put MAINT_KEY --env test`（本番は `--env` なし）で行い、ふだんは消しておく（auth.md#school-account）。GitHub のシークレットには置かない（デプロイのジョブは使わない）。
 
-### 6. 費用（PRE-2）
+### 費用（PRE-2） {#cost}
 
 - GitHub Actions は、公開のリポジトリなら無料。非公開でも、無料の範囲（月2,000分）に対して、テストとデプロイは1回数分で、十分に収まる。リポジトリを公開にするかどうかは、費用には関係しない。
 - GitHub にも支払い方法を登録しない。範囲を超えたら止まるだけになる。
 - Cloudflare の無料の範囲は、2つの Worker で分け合う。1日の上限（Workers と DO のリクエスト10万回、DO の稼働時間 13,000 GB-s）と保存の 5 GB は、アカウント全体で数える。テスト用の Worker は開発者の手での確認にしか使わず、1回の確認で数百回ほどなので、受け入れる。カードを登録しないので、超えても費用は出ず止まるだけになる（PRE-2）。
 
-## 採らなかった案
+## 採らなかった案 {#rejected}
 
 | 案 | 理由 |
 |---|---|
@@ -129,17 +131,17 @@ feature で変更 → npm test → feature を push → dev にマージ → dev
 | `main` だけを使い、本番へのデプロイを手動（`workflow_dispatch`）やタグの push で行う | 開発者が `dev` と `main` を分ける形を選んだ。どのブランチの内容がどこにあるかが名前でわかる |
 | テスト用の設定を別のファイル（`wrangler -c wrangler.test.jsonc`）にする | 同じ値を2つのファイルに書くことになり、ずれやすい |
 | Cloudflare のプレビュー URL（版のアップロード）で確かめる | 本番と同じ DO につながり、データが分かれない |
-| テスト用の Worker を開発者の個人のアカウントに置く | 無料の範囲は分かれるが、PRE-11 から外れ、トークンが2つ要り、引き継ぎで失われうる。ただし、学校のアカウントへのデプロイが通るまでの一時の措置としては採った（上の 5） |
+| テスト用の Worker を開発者の個人のアカウントに置く | 無料の範囲は分かれるが、PRE-11 から外れ、トークンが2つ要り、引き継ぎで失われうる。ただし、学校のアカウントへのデプロイが通るまでの一時の措置としては採った（#environments） |
 | 表の変更を wrangler の機能で行う | DO の SQLite の表は、DO の中のコードで作り変える仕組みになっている |
 
-## 残るリスク
+## 残るリスク {#risks}
 
 - 手元からのデプロイは、決まりで止めているだけである。Cloudflare のアカウントの権限を持つ人は、手元から `wrangler deploy` できてしまう。権限の分け方で防ぐかは、学校のアカウントができてから決める。
 - 一時の措置の間は PRE-11 から外れる。テスト用の Worker が開発者の個人のアカウントにあり、開発者がいなくなると失われる。テストのデータだけで、本番はないので、v0.1.0 の確認の間は受け入れる。学校のアカウントに移すのを忘れないよう、progress.md の「v0.1.0 から残っていること」に置く。
-- テスト用の Worker を使い切ると本番も止まる。無料の範囲をアカウントで分け合うため（上の 6）。テスト用の Worker の URL は確認する人にだけ伝える。
+- テスト用の Worker を使い切ると本番も止まる。無料の範囲をアカウントで分け合うため（#cost）。テスト用の Worker の URL は確認する人にだけ伝える。
 - `main` への push はそのまま本番に出る。テストが通れば止める仕組みはない。`main` には直接コミットせず、マージは開発者の指示のときだけ行う決まりで防ぐ。
 - 画面の誤りは自動では見つからない。画面の確認の手順を詳細設計で一覧にし、変更のたびに手で確かめる。
 
-## 要件の読み方（確認済み）
+## 要件の読み方（確認済み） {#requirement-notes}
 
 - 画面を自動テストの対象にしない（NFR-4）。NFR-4 が自動テストで確かめることを求めているのはルール。画面は手で確かめる。

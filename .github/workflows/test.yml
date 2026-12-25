@@ -1,4 +1,4 @@
-# テストとデプロイのジョブ（docs/design/basic/testing-and-deploy.md 2）
+# テストとデプロイのジョブ（docs/design/basic/testing-and-deploy.md#release-flow）
 # テストはどのブランチの push でも、プルリクエストでも動く。
 # デプロイは、テストが通ったときだけ、dev への push でテスト用の Worker に、main への push で本番の Worker に行う（NFR-4）
 name: test-and-deploy

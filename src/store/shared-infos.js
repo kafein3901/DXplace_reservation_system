@@ -1,4 +1,4 @@
-// 共有された情報の表（docs/design/detailed/schema.md 2.6。ADM-3）
+// 共有された情報の表（docs/design/detailed/schema.md#shared-infos。ADM-3）
 // id が版で、id の最も大きい行が現在の値。行は消さない
 import { findOne } from './query.js';
 

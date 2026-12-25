@@ -1,5 +1,5 @@
-// 予約の管理のルール（docs/design/detailed/rules.md 6.16。MNG-3, TIM-4, TIM-7）
-// 時刻はミリ秒。nowMin は秒を切り捨てた現在時刻。データは自動の変化を反映した後のもの（rules.md 5.3）。
+// 予約の管理のルール（docs/design/detailed/rules/admin-reservations.md#cancel-and-finish。MNG-3, TIM-4, TIM-7）
+// 時刻はミリ秒。nowMin は秒を切り捨てた現在時刻。データは自動の変化を反映した後のもの（rules.md#preconditions）。
 // 管理者はどの利用者の予約も扱えるので、本人のものかは確かめない（MNG-3）
 import { checkDeviceActive } from './devices.js';
 import { byStart, isActive } from './reservations.js';

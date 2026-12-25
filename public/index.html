@@ -7,7 +7,7 @@
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-  <!-- 上の帯（screens.md 3.1。USR-9）。画面の上に固定する。利用の開始の画面では隠す -->
+  <!-- 上の帯（screens/user.md#overview。USR-9）。画面の上に固定する。利用の開始の画面では隠す -->
   <nav id="bar" hidden>
     <!-- 1段目はログインしている間だけ出す -->
     <div id="bar-user" class="bar-row" hidden>
@@ -23,13 +23,13 @@
     </div>
   </nav>
 
-  <!-- 利用の開始（screens.md 3.2。USR-2）。入力欄もボタンも置かない。値は QR コードの URL からだけ受け取る -->
+  <!-- 利用の開始（screens/user.md#start。USR-2）。入力欄もボタンも置かない。値は QR コードの URL からだけ受け取る -->
   <section id="screen-start" hidden>
     <h1>DXプレイス予約システム</h1>
     <p class="message"></p>
   </section>
 
-  <!-- 空きの一覧（screens.md 3.8。VIW-3, VIW-4）。利用を始めた後の最初の画面 -->
+  <!-- 空きの一覧（screens/user.md#free-devices。VIW-3, VIW-4）。利用を始めた後の最初の画面 -->
   <section id="screen-free" hidden>
     <h1>空きの一覧</h1>
     <p class="message"></p>
@@ -38,7 +38,7 @@
     <ul id="free-list" class="list"></ul>
   </section>
 
-  <!-- 予約状況（screens.md 3.4。VIW-1〜VIW-3） -->
+  <!-- 予約状況（screens/user.md#day。VIW-1〜VIW-3） -->
   <section id="screen-day" hidden>
     <h1>予約状況</h1>
     <p class="message"></p>
@@ -52,7 +52,7 @@
     <button type="button" id="day-walk-in" disabled>予約なしで使い始める</button>
   </section>
 
-  <!-- 予約なしの利用（screens.md 3.6。RSV-17, RSV-20）。利用者が要る画面。開始の欄は置かない（台帳が今の時刻にする） -->
+  <!-- 予約なしの利用（screens/user.md#walk-in。RSV-17, RSV-20）。利用者が要る画面。開始の欄は置かない（台帳が今の時刻にする） -->
   <section id="screen-walk-in" hidden>
     <h1>予約なしで使い始める</h1>
     <p class="message"></p>
@@ -64,7 +64,7 @@
     </form>
   </section>
 
-  <!-- 確保（screens.md 3.5。RSV-2〜RSV-6）。利用者が要る画面。機器は予約状況で選んだもの -->
+  <!-- 確保（screens/user.md#reserve。RSV-2〜RSV-6）。利用者が要る画面。機器は予約状況で選んだもの -->
   <section id="screen-reserve" hidden>
     <h1>予約する</h1>
     <p class="message"></p>
@@ -77,7 +77,7 @@
     </form>
   </section>
 
-  <!-- 自分の予約（screens.md 3.7。RSV-7〜RSV-19, VIW-6, VIW-7）。利用者が要る画面 -->
+  <!-- 自分の予約（screens/user.md#my-reservations。RSV-7〜RSV-19, VIW-6, VIW-7）。利用者が要る画面 -->
   <section id="screen-mine" hidden>
     <h1>自分の予約</h1>
     <p class="message"></p>
@@ -85,7 +85,7 @@
     <h2>予約済・利用中</h2>
     <p id="mine-none" hidden>予約はありません。</p>
     <ul id="mine-list" class="list"></ul>
-    <!-- 時間帯の変更（screens.md 3.7。RSV-9〜RSV-12）。一覧の下に1つだけ置く -->
+    <!-- 時間帯の変更（screens/user.md#my-reservations。RSV-9〜RSV-12）。一覧の下に1つだけ置く -->
     <form id="retime-form" hidden>
       <p>機器：<span id="retime-device"></span></p>
       <label>開始時刻 <input type="datetime-local" id="retime-start"></label>
@@ -94,13 +94,13 @@
       <button type="submit">変更する</button>
       <button type="button" id="retime-cancel">やめる</button>
     </form>
-    <!-- 確保を解かれた予約（screens.md 3.7.2。VIW-6）。見出しの日数は応答の released_days で入れる -->
+    <!-- 確保を解かれた予約（screens/user.md#released。VIW-6）。見出しの日数は応答の released_days で入れる -->
     <h2 id="released-heading">確保を解かれた予約</h2>
     <p id="released-none" hidden>確保を解かれた予約はありません。</p>
     <ul id="released-list" class="list"></ul>
   </section>
 
-  <!-- ログイン（screens.md 3.3.2。USR-3, USR-4, USR-8）。欄の並びは台帳が確かめる順と同じ。maxlength は付けない（3.3.1） -->
+  <!-- ログイン（screens/user.md#login。USR-3, USR-4, USR-8）。欄の並びは台帳が確かめる順と同じ。maxlength は付けない（screens/user.md#account-common） -->
   <section id="screen-login" hidden>
     <h1>ログイン</h1>
     <p class="message"></p>
@@ -118,7 +118,7 @@
     </form>
   </section>
 
-  <!-- 登録（screens.md 3.3.3。USR-3〜USR-8, USR-10）。欄の並びは台帳が確かめる順と同じ。自己紹介の欄は置かない -->
+  <!-- 登録（screens/user.md#register。USR-3〜USR-8, USR-10）。欄の並びは台帳が確かめる順と同じ。自己紹介の欄は置かない -->
   <section id="screen-register" hidden>
     <h1>登録</h1>
     <p class="message"></p>
@@ -139,7 +139,7 @@
     </form>
   </section>
 
-  <!-- 自分の情報（screens.md 3.3.4。USR-5〜USR-7, USR-10, USR-11）。利用者が要る画面。
+  <!-- 自分の情報（screens/user.md#profile。USR-5〜USR-7, USR-10, USR-11）。利用者が要る画面。
        名前・期生のフォームと自己紹介のフォームを別に置く。生徒か教員か・学籍番号の欄は置かない -->
   <section id="screen-profile" hidden>
     <h1>自分の情報</h1>
@@ -151,7 +151,7 @@
       <p class="note">入力した内容は、校内関係者の全員に見えます。</p>
       <button type="submit">変更する</button>
     </form>
-    <!-- 自己紹介の欄に maxlength は付けない（コードポイントで数えるため。3.3.1） -->
+    <!-- 自己紹介の欄に maxlength は付けない（コードポイントで数えるため。screens/user.md#account-common） -->
     <form id="intro-form">
       <h2>自己紹介</h2>
       <label>自己紹介 <textarea id="intro-text" rows="5"></textarea></label>

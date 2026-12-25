@@ -1,4 +1,4 @@
-// 利用者の予約の操作（docs/design/detailed/api.md 8.16・8.25・8.27・8.29・8.30・8.32・8.34・8.35。
+// 利用者の予約の操作（docs/design/detailed/api/me.md#acting-user・docs/design/detailed/api/reservations.md#create・docs/design/detailed/api/walk-ins.md#create・docs/design/detailed/api/my-reservations.md#list・docs/design/detailed/api/my-reservations.md#cancel・docs/design/detailed/api/reservation-change.md#change・docs/design/detailed/api/reservation-begin-finish.md#begin・docs/design/detailed/api/reservation-begin-finish.md#finish。
 // RSV-2〜RSV-20, RSV-23, VIW-6, VIW-7, TIM-4, TIM-6, LOG-3）
 // 記録の at は、時間帯の境界を決めないので秒を切り捨てない（TIM-5）
 import { reservationColumns, userEvent } from './event.js';
@@ -30,7 +30,7 @@ import {
 } from '../store/reservations.js';
 import { listSettings } from '../store/settings.js';
 
-// 本文の device_id は正の安全な整数（api.md 8.25。小数・0・負の数・文字列は INPUT_BODY）
+// 本文の device_id は正の安全な整数（api/reservations.md#create。小数・0・負の数・文字列は INPUT_BODY）
 const hasDeviceId = (body) => Number.isSafeInteger(body.device_id) && body.device_id >= 1;
 
 // 段 1 の時刻（start → end）
@@ -42,7 +42,7 @@ function validateTimes(body) {
   return { ok: true, start: start.value, end: end.value };
 }
 
-// 予約を書き換える API の応答の data（管理者の取消・終了も同じ形。api.md 8.25・8.38）
+// 予約を書き換える API の応答の data（管理者の取消・終了も同じ形。api/reservations.md#create・api/admin-reservations.md#cancel）
 export function reservationData(reservation) {
   return {
     id: reservation.id,
@@ -67,7 +67,7 @@ function addReservation(sql, now, kind, values) {
   return accepted(reservation);
 }
 
-// POST /api/reservations（api.md 8.25）
+// POST /api/reservations（api/reservations.md#create）
 export function createReservation(context) {
   const { body, now, nowMin } = context;
   return handleUserInput(context, {
@@ -99,7 +99,7 @@ export function createReservation(context) {
   });
 }
 
-// POST /api/walk-ins（api.md 8.27）。開始時刻は受け取らず、台帳が nowMin にする（RSV-17, TIM-4, RSV-24）。
+// POST /api/walk-ins（api/walk-ins.md#create）。開始時刻は受け取らず、台帳が nowMin にする（RSV-17, TIM-4, RSV-24）。
 // 本文に start があっても、知らない項目として読まない
 export function startWalkIn(context) {
   const { body, now, nowMin } = context;
@@ -132,7 +132,7 @@ export function startWalkIn(context) {
   });
 }
 
-// POST /api/my/reservations（api.md 8.29。RSV-7, VIW-6, VIW-7）
+// POST /api/my/reservations（api/my-reservations.md#list。RSV-7, VIW-6, VIW-7）
 export function listMyReservations(context) {
   const { now, nowMin } = context;
   return handleUserInput(context, {
@@ -147,7 +147,7 @@ export function listMyReservations(context) {
       });
       if (!checked.ok) return checked;
 
-      // 名前・期生・学籍番号・walk_in は入れない（api.md 8.29）
+      // 名前・期生・学籍番号・walk_in は入れない（api/my-reservations.md#list）
       const data = {
         now: formatDateTime(nowMin),
         // 残りの時間を数える基準。clock() から取った値そのもので、秒以下を切り捨てない（VIW-7）
@@ -180,7 +180,7 @@ function myReservationData(reservation) {
   };
 }
 
-// POST /api/reservations/{id}/cancel（api.md 8.30。RSV-8）。予約は番号だけで引き、本人のものかは rules が確かめる
+// POST /api/reservations/{id}/cancel（api/my-reservations.md#cancel。RSV-8）。予約は番号だけで引き、本人のものかは rules が確かめる
 export function cancelReservation(context) {
   const { params, now } = context;
   return handleUserInput(context, {
@@ -195,8 +195,8 @@ export function cancelReservation(context) {
   });
 }
 
-// POST /api/reservations/{id}/change（api.md 8.32。RSV-9〜RSV-12）。機器は受け取らない（RSV-9）。
-// 変えない側も今の値を受け取り、今と同じ値の側を「変えない時刻」とする（rules.md 6.13）
+// POST /api/reservations/{id}/change（api/reservation-change.md#change。RSV-9〜RSV-12）。機器は受け取らない（RSV-9）。
+// 変えない側も今の値を受け取り、今と同じ値の側を「変えない時刻」とする（rules/reservation-change.md#change）
 export function changeReservation(context) {
   const { params, now, nowMin } = context;
   return handleUserInput(context, {
@@ -233,7 +233,7 @@ function activeOnSameDevice(sql, reservation) {
   return reservation === null ? [] : findActiveReservationsByDevice(sql, reservation.device_id);
 }
 
-// POST /api/reservations/{id}/begin（api.md 8.34。RSV-13〜RSV-16, RSV-6）。
+// POST /api/reservations/{id}/begin（api/reservation-begin-finish.md#begin。RSV-13〜RSV-16, RSV-6）。
 // 開始時刻は受け取らず、rules が返した値を書く（RSV-15, TIM-4, RSV-24）
 export function beginReservation(context) {
   const { params, now, nowMin } = context;
@@ -250,7 +250,7 @@ export function beginReservation(context) {
       if (!checked.ok) return checked;
 
       updateReservationBegin(sql, reservation.id, checked.start);
-      // 前倒しでも reservation_time_changed は書かず、1回の操作を1行にまとめる（schema.md 2.9）
+      // 前倒しでも reservation_time_changed は書かず、1回の操作を1行にまとめる（schema.md#events）
       const detail = { from: 'reserved', to: 'in_use' };
       if (checked.start !== reservation.start_at) {
         detail.start_at = { before: reservation.start_at, after: checked.start };
@@ -261,7 +261,7 @@ export function beginReservation(context) {
   });
 }
 
-// POST /api/reservations/{id}/finish（api.md 8.35。RSV-18, RSV-19, TIM-7）。終了時刻は受け取らない（RSV-18, TIM-4）
+// POST /api/reservations/{id}/finish（api/reservation-begin-finish.md#finish。RSV-18, RSV-19, TIM-7）。終了時刻は受け取らない（RSV-18, TIM-4）
 export function finishReservation(context) {
   const { params, now, nowMin } = context;
   return handleUserInput(context, {
@@ -270,7 +270,7 @@ export function finishReservation(context) {
       const checked = checkFinish({ user, reservation, nowMin });
       if (!checked.ok) return checked;
       updateReservationFinish(sql, reservation.id, checked.end, now);
-      // 予定していた終了時刻を before に残す（schema.md 2.3）
+      // 予定していた終了時刻を before に残す（schema.md#reservations）
       recordByUser(sql, now, 'reservation_status', reservation, {
         from: 'in_use',
         to: 'finished',

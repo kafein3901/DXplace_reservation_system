@@ -1,4 +1,4 @@
-// 管理者の認証した状態の表（docs/design/detailed/schema.md 2.8。ADM-2）
+// 管理者の認証した状態の表（docs/design/detailed/schema.md#admin-sessions。ADM-2）
 // 行は消さない。認証を解くときは ended_at を入れる（LOG-5）
 import { findOne } from './query.js';
 

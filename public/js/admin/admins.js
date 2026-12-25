@@ -1,4 +1,4 @@
-// 管理者のアカウント（screens.md 4.6。ADM-2）
+// 管理者のアカウント（screens/admin.md#admins。ADM-2）
 import { callApi } from '../api.js';
 import { rowButton, rowText, setMessage, submitButton } from '../screen.js';
 import { admin, defineScreen, leave, sendWith, showError } from './navigation.js';
@@ -31,7 +31,7 @@ function hideResetForm() {
   resetForm.hidden = true;
 }
 
-// 一覧を取り直して描く（api.md 8.44）。文は消さない（screens.md 3.1）
+// 一覧を取り直して描く（api/admins.md#list）。文は消さない（screens/user.md#overview）
 async function load() {
   const result = await callApi('GET', '/api/admin/admins');
   if (!result.ok) return showError(result.code);
@@ -39,7 +39,7 @@ async function load() {
 }
 
 // 1行は「名前（ID）」と操作のボタン。
-// 自分の行は「（自分）」を付け、設定し直しを出さない（api.md 8.46）。削除は出す（ADM-2）
+// 自分の行は「（自分）」を付け、設定し直しを出さない（api/admins.md#reset-password）。削除は出す（ADM-2）
 function adminRow(target) {
   const self = admin !== null && target.id === admin.id;
   const item = document.createElement('li');
@@ -59,7 +59,7 @@ function showErrorAndReload(code) {
   }
 }
 
-// 作成（api.md 8.45）。ID は前後の空白を除き、名前とパスワードは欄の値のまま送る。空なら送らない（screens.md 2.9）
+// 作成（api/admins.md#create）。ID は前後の空白を除き、名前とパスワードは欄の値のまま送る。空なら送らない（screens.md#client-validation）
 createForm.addEventListener('submit', async (event) => {
   event.preventDefault();
   setMessage('admins', '', null);
@@ -76,12 +76,12 @@ createForm.addEventListener('submit', async (event) => {
   createId.value = '';
   createName.value = '';
   createPassword.value = '';
-  // そろえた ID で認証することを示す（api.md 8.1）
+  // そろえた ID で認証することを示す（api/maint.md#create-admin）
   setMessage('admins', `${result.data.display_name}を作成しました。ID は ${result.data.login_id} です。`, 'success');
   load();
 });
 
-// パスワードの設定し直し（api.md 8.46）
+// パスワードの設定し直し（api/admins.md#reset-password）
 resetForm.addEventListener('submit', async (event) => {
   event.preventDefault();
   setMessage('admins', '', null);
@@ -100,7 +100,7 @@ resetForm.addEventListener('submit', async (event) => {
 
 document.getElementById('admin-reset-cancel').addEventListener('click', hideResetForm);
 
-// 削除（api.md 8.47）。自分を削除したら応答で Cookie が消えるので、認証の画面に移る
+// 削除（api/admins.md#delete）。自分を削除したら応答で Cookie が消えるので、認証の画面に移る
 async function remove(target, self, button) {
   const question = self
     ? '自分のアカウントを削除しますか？ 削除すると、この画面の認証も解けます。'

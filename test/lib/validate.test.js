@@ -1,4 +1,4 @@
-// 管理者の入力の検証（rules.md 6.2）
+// 管理者の入力の検証（rules/admins.md#input）
 import { describe, expect, test } from 'vitest';
 import {
   toHalfWidthLower,
@@ -123,7 +123,7 @@ describe('SEC-3 パスワード（validatePassword）', () => {
   });
 });
 
-// 利用者の入力の検証（rules.md 6.4）
+// 利用者の入力の検証（rules/users.md#input）
 describe('USR-3 生徒か教員か（validateRole）', () => {
   test.each(['student', 'teacher'])('USR-3 %s を受け付ける', (input) => {
     expect(validateRole(input)).toEqual({ ok: true, value: input });

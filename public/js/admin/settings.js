@@ -1,9 +1,9 @@
-// 数値（screens.md 4.5。RSV-25, RSV-26）
+// 数値（screens/admin.md#settings。RSV-25, RSV-26）
 import { callApi } from '../api.js';
 import { setMessage } from '../screen.js';
 import { defineScreen, sendWith, showError } from './navigation.js';
 
-// 行は data-key（api.md 8.41 の項目の名前）と data-label（文に使う名前）を持つ
+// 行は data-key（api/settings.md#list の項目の名前）と data-label（文に使う名前）を持つ
 const rows = [...document.querySelectorAll('#screen-settings [data-key]')];
 
 // 応答の4つの値で4つの欄をすべて入れ直す
@@ -18,7 +18,7 @@ async function load() {
   fill(result.data);
 }
 
-// 保存：その行の値だけを送る。空・数でなければ送らない（screens.md 2.9）。小数・0 などは送り、台帳に任せる
+// 保存：その行の値だけを送る。空・数でなければ送らない（screens.md#client-validation）。小数・0 などは送り、台帳に任せる
 for (const row of rows) {
   const input = row.querySelector('input');
   const button = row.querySelector('button');

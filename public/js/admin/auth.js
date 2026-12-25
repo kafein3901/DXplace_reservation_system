@@ -1,4 +1,4 @@
-// 管理者の認証（screens.md 4.1・4.2。ADM-2）
+// 管理者の認証（screens/admin.md#overview・screens/admin.md#login。ADM-2）
 import { callApi } from '../api.js';
 import { setMessage, submitButton, whileDisabled } from '../screen.js';
 import { enterAs, leave, sendWith, showError } from './navigation.js';
@@ -11,7 +11,7 @@ const logoutButton = document.getElementById('logout');
 form.addEventListener('submit', async (event) => {
   event.preventDefault();
   setMessage('login', '', null);
-  // ID は前後の空白を除き、パスワードは欄の値のまま送る。空なら送らない（screens.md 2.9）
+  // ID は前後の空白を除き、パスワードは欄の値のまま送る。空なら送らない（screens.md#client-validation）
   const id = idField.value.trim();
   const password = passwordField.value;
   if (id === '') return setMessage('login', 'ID を入れてください。', 'error');

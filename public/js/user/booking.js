@@ -1,4 +1,4 @@
-// 確保（screens.md 3.5。RSV-2〜RSV-6）と予約なしの利用（3.6。RSV-17, RSV-20）
+// 確保（screens/user.md#reserve。RSV-2〜RSV-6）と予約なしの利用（screens/user.md#walk-in。RSV-17, RSV-20）
 // どちらも予約状況で選んだ機器を使い、成功したら予約状況に戻る。判定は台帳が行う（RSV-24）
 import { messageFor } from '../messages.js';
 import { currentScreen, setMessage, submitButton, whileDisabled } from '../screen.js';
@@ -18,7 +18,7 @@ const walkInDeviceLabel = document.getElementById('walk-in-device');
 const walkInEndField = document.getElementById('walk-in-end');
 
 // 初期値：開始は「選んでいる日＋now の時刻」（今日なら now そのもの）、終了はその60分後。
-// 出すたびに now を取り直す。予約状況を開いてから分が変わっても、初期値のまま送って RULE_PAST にならないように（screens.md 3.5）
+// 出すたびに now を取り直す。予約状況を開いてから分が変わっても、初期値のまま送って RULE_PAST にならないように（screens/user.md#reserve）
 function fillReserveForm() {
   reserveDeviceLabel.textContent = selectedDevice?.name ?? ''; // SEC-1
   reserveStartField.value = '';
@@ -37,7 +37,7 @@ function fillReserveForm() {
   });
 }
 
-// 初期値：終了は now の60分後。開始の欄はない（台帳が nowMin にする。api.md 8.27）
+// 初期値：終了は now の60分後。開始の欄はない（台帳が nowMin にする。api/walk-ins.md#create）
 function fillWalkInForm() {
   walkInDeviceLabel.textContent = selectedDevice?.name ?? ''; // SEC-1
   if (now !== null) walkInEndField.value = addMinutes(now, 60);

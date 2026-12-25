@@ -1,4 +1,4 @@
-// 保守用の API（api.md 6.1・8.1〜8.3）と、失敗の記録の上限（api.md 7）
+// 保守用の API（api.md#maint-key・api/maint.md）と、失敗の記録の上限（api.md#test-points）
 import { env } from 'cloudflare:test';
 import { describe, expect, test } from 'vitest';
 import { ROUTES, buildRoutes } from '../../src/api/routes.js';
@@ -403,7 +403,7 @@ describe('API 保守用の API の本文と書き込み', () => {
   });
 });
 
-describe('LOG-5 失敗の記録の上限（api.md 7、schema.md 2.10）', () => {
+describe('LOG-5 失敗の記録の上限（api.md#test-points、schema.md#auth-failures）', () => {
   test('LOG-5 行を足して番号が 10,000 のときは消えず、10,001 になると番号 1 の行が消える。ほかの表は変わらない', async () => {
     await withLedger(async (ledger, state) => {
       const { routes } = countingRoutes();
