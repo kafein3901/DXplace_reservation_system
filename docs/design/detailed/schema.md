@@ -1,7 +1,5 @@
 # 表の定義
 
-- 状態：決定
-- 日付：2026-11-19
 - 関係する要件：PRE-5, USR-2〜USR-7, USR-11, ADM-2, ADM-3, TIM-3, TIM-5, TIM-7, RSV-1〜RSV-21, RSV-25, RSV-26, VIW-1, VIW-6, MNG-1〜MNG-3, LOG-1〜LOG-6, SEC-3, SEC-4, NFR-3, FUT-4, FUT-5
 - 前提：[domain-model.md](../basic/domain-model.md)（まとまりと状態）、[time-and-concurrency.md](../basic/time-and-concurrency.md) 1（時刻はミリ秒）、[auth.md](../basic/auth.md) 3, 4, 7（証明、ハッシュ、試行の制限）、[logging.md](../basic/logging.md)（記録の2つの表、索引、容量）、[architecture.md](../basic/architecture.md) 7（スキーマの版）、[testing-and-deploy.md](../basic/testing-and-deploy.md) 4（足す形だけで変える）、[rules.md](rules.md) 3, 5（store と rules の分担、自動の変化）
 
@@ -10,7 +8,7 @@
 ## 1. 共通の決まり
 
 | 決まり | 内容 | 理由 |
-| --- | --- | --- |
+|---|---|---|
 | `STRICT` の表 | すべての表を `STRICT` で作る。型の合わない値は SQLite が断る | 取り違え（数値の列に文字列など）を書き込みの時点で見つけられる |
 | 値の一覧の `CHECK` は付けない | 状態・原因・出来事の種類などは `TEXT` にし、許す値は `rules/`・`lib/` で確かめる | SQLite は `CHECK` を変えるのに表の作り直しが要る。FUT-5 で原因に「メンテナンス」を足すときなどに、足す形だけで変える決まり（testing-and-deploy.md 4）を守れなくなる |
 | 終了 > 開始の制約は付けない | 予約の表に `end_at > start_at` を付けない | 利用終了では長さ0を認める（TIM-7）。終了 > 開始は rules で確かめる（rules.md 4 の段 5） |
@@ -24,7 +22,7 @@
 
 外部キーの確かめは、DO の SQLite では既定で有効とされている。台帳の層のテストで、存在しない番号を入れると断られることを確かめる。
 
-**基盤で確かめたこと（2026-11-19、spike の `/schema-check`。手元の `wrangler dev` と本番の基盤の両方で同じ結果）**：2.1〜2.3 の `CREATE TABLE` と索引がそのまま作れた。`PRAGMA foreign_keys` は 1 で、存在しない番号は `SQLITE_CONSTRAINT_FOREIGNKEY` で断られた。`STRICT` は型の合わない値を `SQLITE_CONSTRAINT_DATATYPE` で断った。`AUTOINCREMENT` は消した番号を使い回さなかった。`devices_name_current` は、削除していない機器どうしの名前の重なりだけを断った。`transactionSync` の中で例外を投げると書き込みは取り消され、例外はそのまま外に出た（5.2 の 4）。索引の確認は 3 の最後の行。
+基盤で次のことを確かめた（2026-11-19、spike の `/schema-check`。手元の `wrangler dev` と本番の基盤の両方で同じ結果）。2.1〜2.3 の `CREATE TABLE` と索引がそのまま作れた。`PRAGMA foreign_keys` は 1 で、存在しない番号は `SQLITE_CONSTRAINT_FOREIGNKEY` で断られた。`STRICT` は型の合わない値を `SQLITE_CONSTRAINT_DATATYPE` で断った。`AUTOINCREMENT` は消した番号を使い回さなかった。`devices_name_current` は、削除していない機器どうしの名前の重なりだけを断った。`transactionSync` の中で例外を投げると書き込みは取り消され、例外はそのまま外に出た（5.2 の 4）。索引の確認は 3 の最後の行。
 
 ## 2. 表
 
@@ -65,7 +63,7 @@ CREATE UNIQUE INDEX devices_name_current ON devices (name) WHERE deleted_at IS N
 
 - 削除は `deleted_at` を入れるだけで、行は残す（LOG-2）。削除した機器の名前は、削除の時点の名前のまま残る（MNG-1）。
 - `devices_name_current` は、削除していない機器どうしで名前が重ならないことの最後の守り。重なりの判定と理由のコードは rules で行う（rules.md 3）。
-- 名前は前後の空白を除いた後の文字列をそのまま比べ、全角と半角、英字の大小はそろえない（rules.md 6.7。2026-11-19 に機器の機能の設計で決めた）。比べるための列は足さず、`devices_name_current` をそのまま使う。上限（30文字）は rules.md 6.6。
+- 名前は前後の空白を除いた後の文字列をそのまま比べ、全角と半角、英字の大小はそろえない（rules.md 6.7）。比べるための列は足さず、`devices_name_current` をそのまま使う。上限（30文字）は rules.md 6.6。
 
 ### 2.3 `reservations`（予約。RSV-1〜RSV-20, MNG-2, MNG-3）
 
@@ -93,7 +91,7 @@ CREATE INDEX reservations_user_released ON reservations (user_id, released_at); 
 `status` の値（RSV-1、domain-model.md 4.1）：
 
 | 値 | 状態 | 時間帯を確保しているか |
-| --- | --- | --- |
+|---|---|---|
 | `reserved` | 予約済 | する |
 | `in_use` | 利用中 | する |
 | `cancelled` | 取消 | しない |
@@ -105,7 +103,7 @@ CREATE INDEX reservations_user_released ON reservations (user_id, released_at); 
 `cause` の値（LOG-3）：
 
 | 値 | 原因 | 使う状態 |
-| --- | --- | --- |
+|---|---|---|
 | `admin_action` | 管理者の操作 | `admin_cancelled`、`admin_finished` |
 | `device_deleted` | 機器の削除（MNG-2） | `admin_cancelled` |
 
@@ -133,7 +131,7 @@ CREATE TABLE settings (
 ```
 
 | `key` | 数値 | 単位 | 初期値 |
-| --- | --- | --- | --- |
+|---|---|---|---|
 | `max_count` | 件数の上限（RSV-4） | 件 | 3 |
 | `grace_minutes` | 猶予（RSV-13） | 分 | 15 |
 | `max_length_minutes` | 長さの上限（RSV-6） | 分 | 1440 |
@@ -230,7 +228,7 @@ CREATE INDEX events_user_at ON events (user_id, at);
 だれが（`actor_kind`）：
 
 | 値 | だれ | 操作した人の番号 |
-| --- | --- | --- |
+|---|---|---|
 | `user` | 利用者 | `user_id`。利用者が操作できるのは自分自身と自分の予約だけなので、操作した人は必ず対象の利用者と同じになる |
 | `admin` | 管理者 | `actor_admin_id`（LOG-4 の管理者の ID） |
 | `auto` | 自動の変化（RSV-13, RSV-16, RSV-19） | なし |
@@ -239,7 +237,7 @@ CREATE INDEX events_user_at ON events (user_id, at);
 何を（`kind`）と、詳しく（`detail`）に入れるもの（logging.md 2）：
 
 | `kind` | 出来事 | 何に | `detail` |
-| --- | --- | --- | --- |
+|---|---|---|---|
 | `reservation_created` | 予約の確保 | 予約・機器・利用者 | `start_at`、`end_at` |
 | `walk_in_started` | 予約なしの利用 | 予約・機器・利用者 | `start_at`、`end_at` |
 | `reservation_status` | 状態の変化（利用開始、取消、無断不使用、終了、管理者による取消・終了） | 予約・機器・利用者 | `from`、`to`、`cause`（管理者による取消・終了のとき）、書き換えた時刻（前倒しの利用開始は `start_at`、利用終了・管理者による終了は `end_at` に、それぞれ `{before, after}`。書き換えないときは入れない。api.md 8.34・8.35） |
@@ -283,7 +281,7 @@ CREATE TABLE auth_failures (
 - 管理者の認証以外では、`unknown_id_failures`・`wrong_password_failures` は 0、`last_login_id` は NULL。
 - 上限に達した後の試行は書き込まない（logging.md 4）。
 
-**10,000行を超えたら消す。** 行を足したら、`id <= 足した行の id − 10000` の行を消す（`DELETE FROM auth_failures WHERE id <= ?`）。
+10,000行を超えたら消す。行を足したら、`id <= 足した行の id − 10000` の行を消す（`DELETE FROM auth_failures WHERE id <= ?`）。
 
 - 主キーで消すので、ほとんど行を読まない。`COUNT(*)` で数えると失敗のたびに10,000行を読み、1日の読み取りの上限（logging.md 5）を使いやすい。
 - 行は区切りの始まりの順に足されるので、番号の小さい順に消せば、古い区切りから消すことになる（logging.md 4）。
@@ -305,7 +303,7 @@ CREATE TABLE schema_migrations (
 ふだんの処理では記録の表を読まず、予約の表は索引で引く（logging.md 5）。
 
 | 索引 | 使う処理 | 条件 |
-| --- | --- | --- |
+|---|---|---|
 | `reservations_status_start` | 自動の変化の反映（rules.md 5.2）、空きの一覧（api.md 8.22） | 自動の変化は `status IN ('reserved', 'in_use') AND start_at <= nowMin`。空きの一覧は `status IN ('reserved', 'in_use')`（全機器。開始時刻では絞らない） |
 | `reservations_device_status` | 確保・変更・予約なしの利用の重なり（RSV-3, RSV-20）、利用開始の前倒し（RSV-15）、管理者の一覧（MNG-3）、機器の削除（MNG-2） | `device_id = ? AND status IN ('reserved', 'in_use')` |
 | `reservations_user_status` | 件数（RSV-4）、自分の予約（RSV-7） | `user_id = ? AND status IN ('reserved', 'in_use')` |
@@ -313,12 +311,12 @@ CREATE TABLE schema_migrations (
 | `reservations_device_end` | 予約状況の1日分（VIW-1） | `device_id = ? AND end_at >= 日の始まり AND start_at < 日の終わり`（状態では絞らない。api.md 8.24） |
 | `events_at`・`events_device_at`・`events_user_at` | FUT-4 の期間・機器・利用者での絞り込み（v0.1.0 では Data Studio の SQL。logging.md 6） | ― |
 
-- **予約状況は `end_at` で引く。** `start_at` で引くと、その日より前の、その機器の履歴をすべてたどる（5年で数万件）。`end_at >= 日の始まり` で引けば、その日にかかるものと先の予約だけを読む。長さの上限は変えられるので、`start_at` に下限を付けて絞る方法は使わない。
-- **`>` ではなく `>=`。** 長さ0の利用（TIM-7）を開始時刻を含む日に出すため（rules.md 6.9）。終了がちょうど日の始まりの予約も引かれるが、rules の `daySlots` が落とす。
-- **部分索引（`WHERE status IN …`）は使わない。** 索引は小さくなるが、SQL の条件を索引の定義と同じ形で書かないと使われず、引き継ぐ人が気づきにくい（PRE-5）。2.2 の `devices_name_current` は一意の制約のためのもので、検索の速さのためではない。
-- **書き込みの量。** 記録1件で、表と3つの索引の4行を書く。予約1件の確保から終了まで（記録3〜5件）で20行あまり。10倍の規模（予約200件/日）でも1日5,000行ほどで、10万行（logging.md 5）に収まる。
-- **確保を解かれた自分の予約は `(user_id, released_at)` で引く。** `reservations_user_status` で引くと、その利用者の5年分の履歴をすべて読む。`released_at >= since` で引けば、表示する期間のものだけを読む。確保中の予約は `released_at` が `NULL` なので、この条件に入らない。
-- **空きの一覧は、全機器の確保中の予約を1回で引く。** 機器ごとに引くと、機器の数だけ SQL を実行する。確保中の予約は先の予約だけで、NFR-3 の規模で小さい。
+- 予約状況は `end_at` で引く。`start_at` で引くと、その日より前の、その機器の履歴をすべてたどる（5年で数万件）。`end_at >= 日の始まり` で引けば、その日にかかるものと先の予約だけを読む。長さの上限は変えられるので、`start_at` に下限を付けて絞る方法は使わない。
+- `>` ではなく `>=` を使う。長さ0の利用（TIM-7）を開始時刻を含む日に出すため（rules.md 6.9）。終了がちょうど日の始まりの予約も引かれるが、rules の `daySlots` が落とす。
+- 部分索引（`WHERE status IN …`）は使わない。索引は小さくなるが、SQL の条件を索引の定義と同じ形で書かないと使われず、引き継ぐ人が気づきにくい（PRE-5）。2.2 の `devices_name_current` は一意の制約のためのもので、検索の速さのためではない。
+- 書き込みの量は小さい。記録1件で、表と3つの索引の4行を書く。予約1件の確保から終了まで（記録3〜5件）で20行あまり。10倍の規模（予約200件/日）でも1日5,000行ほどで、10万行（logging.md 5）に収まる。
+- 確保を解かれた自分の予約は `(user_id, released_at)` で引く。`reservations_user_status` で引くと、その利用者の5年分の履歴をすべて読む。`released_at >= since` で引けば、表示する期間のものだけを読む。確保中の予約は `released_at` が `NULL` なので、この条件に入らない。
+- 空きの一覧は、全機器の確保中の予約を1回で引く。機器ごとに引くと、機器の数だけ SQL を実行する。確保中の予約は先の予約だけで、NFR-3 の規模で小さい。
 - 索引が実際に使われることは、台帳の層のテストで `EXPLAIN QUERY PLAN` を見て確かめる（自動の変化の反映、予約状況、確保を解かれた自分の予約の3つ）。基盤では、空の表で `reservations_status_start`（自動の変化の反映）と `reservations_device_end`（予約状況）が使われることを確かめた（2026-11-19、spike）。行が増えたときの選び方は、テストで行を入れて確かめる。
 
 ## 4. 初期データ
@@ -326,7 +324,7 @@ CREATE TABLE schema_migrations (
 `settings` に、数値ごとの初期値の行を入れる。版 1 で3行、版 2 で `released_days` の1行を入れる（下の 5）。
 
 | `key` | `value` | `effective_at` | 入れる版 |
-| --- | --- | --- | --- |
+|---|---|---|---|
 | `max_count` | 3 | 0 | 1 |
 | `grace_minutes` | 15 | 0 | 1 |
 | `max_length_minutes` | 1440 | 0 | 1 |
@@ -342,7 +340,7 @@ CREATE TABLE schema_migrations (
 `src/store/migrations.js` に、版の一覧を古い順に並べる。1つの版は「版の番号」と「実行する SQL の並び」の組。
 
 | 版 | 中身 |
-| --- | --- |
+|---|---|
 | 1 | 上の 2 の表と索引のうち、「版 2 で足す」と書いたもの以外のすべてと、4 の初期データの3行 |
 | 2 | 自己紹介（USR-11）と確保を解かれた自分の予約（VIW-6）のための列・索引・初期データ（下の 5.1.1） |
 
@@ -369,9 +367,9 @@ CREATE INDEX reservations_user_released ON reservations (user_id, released_at);
 INSERT INTO settings (key, value, effective_at) VALUES ('released_days', 7, 0);
 ```
 
-- **既存の解かれた予約は、記録から埋める。** 予約の状態の変化の記録（`reservation_status`）のうち、移った先（`detail` の `to`）がその予約の今の状態と同じ行の `at` を入れる。その行の `at` は、自動の変化ならルール上の時刻、操作なら操作の時刻なので、2.3 の `released_at` の決まりと同じ値になる。終わりの状態からは移らないので、当てはまる行はふつう1つ。`MAX` は、万一2行あっても値を1つに決めるため。
-- **記録の行が見つからない予約は `NULL` のまま残る。** v0.1.0 のコードは、状態を移すたびに同じトランザクションで必ず記録を書いている（logging.md 2）ので、ふつうは起きない。`NULL` の予約は、確保を解かれた自分の予約の一覧に出ないだけで、ほかの処理に影響しない。
-- **`json_extract` は SQLite の組み込みの関数。** DO の SQLite で使えることは、版 1 の台帳に版 2 を適用するテスト（5.4）で確かめる。
+- 既存の解かれた予約は、記録から埋める。予約の状態の変化の記録（`reservation_status`）のうち、移った先（`detail` の `to`）がその予約の今の状態と同じ行の `at` を入れる。その行の `at` は、自動の変化ならルール上の時刻、操作なら操作の時刻なので、2.3 の `released_at` の決まりと同じ値になる。終わりの状態からは移らないので、当てはまる行はふつう1つ。`MAX` は、万一2行あっても値を1つに決めるため。
+- 記録の行が見つからない予約は `NULL` のまま残る。v0.1.0 のコードは、状態を移すたびに同じトランザクションで必ず記録を書いている（logging.md 2）ので、ふつうは起きない。`NULL` の予約は、確保を解かれた自分の予約の一覧に出ないだけで、ほかの処理に影響しない。
+- `json_extract` は SQLite の組み込みの関数である。DO の SQLite で使えることは、版 1 の台帳に版 2 を適用するテスト（5.4）で確かめる。
 - 列を足すだけで、既存の列は変えない（5.3）。`intro` は全員 `NULL`（だれも自己紹介を持たない）から始まる。
 
 ### 5.2 適用の手順
@@ -392,7 +390,7 @@ INSERT INTO settings (key, value, effective_at) VALUES ('released_days', 7, 0);
 ### 5.4 テストの観点
 
 | 観点 | 確かめること |
-| --- | --- |
+|---|---|
 | 空の台帳から最新の版まで | すべての表と索引ができ、`settings` に初期値の4行が入り、`schema_migrations` に全部の版（1 と 2）がある |
 | 1つ前の版から最新の版まで | 版 1 だけを適用し、利用者・機器・予約・記録の行をテストが入れた台帳に版 2 を適用すると、前の行が残ったまま版 2 だけが適用される。`users.intro` はすべて `NULL`。`reservations.released_at` は、予約済・利用中なら `NULL`、取消・無断不使用・終了・管理者による取消・管理者による終了なら、その状態へ移った `reservation_status` の行の `at`（自動の変化はルール上の時刻、操作は秒を含む時刻）。記録の行がない終わりの状態の予約は `NULL`。`settings` に `released_days` の行が1行足される |
 | 版 2 の取り消し | 版 2 の SQL の途中で例外が起きる版の一覧（テストが作る）を渡すと、列も索引も行も足されず、`schema_migrations` に版 2 がない |
@@ -406,7 +404,7 @@ INSERT INTO settings (key, value, effective_at) VALUES ('released_days', 7, 0);
 ## 採らなかった案
 
 | 案 | 理由 |
-| --- | --- |
+|---|---|
 | 型を付けない普通の表 | 数値の列に文字列が入っても通ってしまう |
 | 状態・原因の値を `CHECK` で縛る | 値を足すとき（FUT-5 の「メンテナンス」など）に表の作り直しが要り、足す形だけで変える決まりに反する |
 | `AUTOINCREMENT` を付けない | 最も新しい行を消すと番号が使い回されうる。認証の失敗の表は行を消す |
