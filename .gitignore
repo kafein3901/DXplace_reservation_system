@@ -18,3 +18,4 @@ __pycache__/
 
 # 基盤の実測用の使い捨てコード（docs/design/basic/platform-selection.md）
 spike/
+*.tsuzuri/
