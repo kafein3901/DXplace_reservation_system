@@ -1,4 +1,4 @@
-// 管理者の画面の入口。開いたときに出す画面を決める（screens.md#on-open・screens/admin.md#overview）
+// 管理者の画面の入口。開いたときに出す画面を決める（process/screens.md#on-open・process/screens-admin.md#overview）
 import './admin/admins.js';
 import './admin/auth.js';
 import './admin/devices.js';

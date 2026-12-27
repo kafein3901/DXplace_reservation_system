@@ -1,4 +1,4 @@
-// 利用者の画面の入口。開いたときに出す画面を決める（screens.md#on-open・screens.md#device-url・screens/user.md#start。USR-2, VIW-5）
+// 利用者の画面の入口。開いたときに出す画面を決める（process/screens.md#on-open・process/screens.md#device-url・process/screens-user.md#start。USR-2, VIW-5）
 import { messageFor } from './messages.js';
 import { setMessage } from './screen.js';
 import { loginRemembered } from './user/account.js';
@@ -10,7 +10,7 @@ import { show, showError } from './user/navigation.js';
 import { request } from './user/request.js';
 import { forgetDevice, readRememberedUser, readSavedDevice, saveDevice } from './user/storage.js';
 
-// 機器の URL の ?device= を読む。正の整数の形なら番号、形が違えば 'invalid'、なければ null（screens.md#device-url）
+// 機器の URL の ?device= を読む。正の整数の形なら番号、形が違えば 'invalid'、なければ null（process/screens.md#device-url）
 function readDeviceParam() {
   const value = new URLSearchParams(location.search).get('device');
   if (value === null) return null;
@@ -18,10 +18,10 @@ function readDeviceParam() {
   return 'invalid';
 }
 
-// 控えた機器を古いとみなす時間（30分。design-values.md）
+// 控えた機器を古いとみなす時間（30分。external.md）
 const DEVICE_SAVE_LIMIT_MS = 30 * 60 * 1000;
 
-// 利用を始めた後（screens.md#on-open）。nowMs は利用を始めた /api/session の応答の now_ms
+// 利用を始めた後（process/screens.md#on-open）。nowMs は利用を始めた /api/session の応答の now_ms
 function afterStart(urlDevice, nowMs) {
   // 1. 覚えた利用者がいれば自動のログインを始める。応答を待たずに次へ進む
   const remembered = readRememberedUser();
@@ -50,7 +50,7 @@ async function start() {
   const k = location.hash === '' ? null : new URLSearchParams(location.hash.slice(1)).get('k');
   if (k !== null) {
     const pending = request('POST', '/api/session', { k });
-    // 応答を待たずに URL から # 以降を消す（auth.md#shared-info-qr）。?device= は消さない（screens.md#device-url）
+    // 応答を待たずに URL から # 以降を消す（external.md#shared-info-qr）。?device= は消さない（process/screens.md#device-url）
     history.replaceState(null, '', location.pathname + location.search);
     const result = await pending;
     if (result.ok) return afterStart(urlDevice, result.data.now_ms);
@@ -63,7 +63,7 @@ async function start() {
   if (result.ok && result.data.active) return afterStart(urlDevice, result.data.now_ms);
   show('start');
   if (!result.ok) return showError(result.code);
-  // active が偽なら reason のコードの文を出す（api/session.md#status）。
+  // active が偽なら reason のコードの文を出す（process/session.md#status）。
   // 機器の URL で開かれたときは、番号と now_ms を控え、機器の案内を続ける（VIW-5）
   let text = messageFor(result.data.reason);
   if (typeof urlDevice === 'number') {

@@ -1,8 +1,8 @@
 # DXプレイス予約システム
 
-学校の DXプレイスにある3Dプリンタと高性能PCを、予約して使うための Web システム。利用者は校内の QR コードを読んで使い始め、機器の空きを見て、予約、利用開始、利用終了を自分で操作する。管理者は別の画面で、機器、予約、数値の設定、管理者のアカウントを管理する。
+学校の DXプレイスにある3Dプリンタと高性能PCを、予約して使うための Web システム。利用者は校内の QR コードを読んで使い始め、機器の空きを見て、予約、利用開始、利用終了を自分で操作する。管理者は別の画面で、機器、予約、数値の設定、共有された情報、管理者のアカウントを管理する。
 
-Cloudflare Workers で動く。データは1つの Durable Object の SQLite に置く。画面はビルドしない HTML / CSS / JavaScript で、ライブラリは QR コードを作る1つだけを使う。
+Cloudflare Workers の無料の範囲で動き、データは1つの Durable Object の SQLite に置く。画面はビルドしない HTML / CSS / JavaScript で、ライブラリは QR コードを作る1つだけを使う。いまはベータ版で、まだ公開していない。
 
 ## 手元で動かす
 
@@ -36,7 +36,7 @@ Node.js は `.nvmrc` に書いたバージョンを使う。
 npm test
 ```
 
-ルールの判定と API は自動テストで確かめる。画面は[手で確かめる手順](docs/guides/manual-test.md)で確かめる。
+ルールの判定と API は自動テストで確かめる。画面は[手で確かめる手順](docs/test/procedure.md)で確かめる。
 
 ## ファイルの分け方
 
@@ -48,14 +48,20 @@ npm test
 | `src/lib/` | 時刻、入力の検証、ハッシュ、Cookie |
 | `public/` | 利用者の画面（`index.html`）と管理者の画面（`admin.html`） |
 | `test/` | 自動テスト。`src/` と同じ分け方にする |
+| `docs/` | 要件、設計、テストの文書 |
 | `scripts/` | 文書とコードの参照が切れていないかを確かめるスクリプト。`npm test` の最初に動く |
 
 ## 文書
 
-| 文書 | 読むとき |
-|---|---|
-| [docs/requirements.md](docs/requirements.md) | システムが何をするかを知りたいとき。要件の原本 |
-| [docs/design/README.md](docs/design/README.md) | どう作られているか、なぜそうしたかを知りたいとき。設計文書の目次 |
-| [docs/progress.md](docs/progress.md) | いまのバージョンと、残っていることを知りたいとき |
+文書は、要件、設計、テストの順に、前の文書を受けて書いてある。はじめから全部を読む必要はなく、次の表から知りたいことに合うものを開けばよい。
 
-デプロイは GitHub Actions だけが行い、手元からは行わない。ブランチの使い方とデプロイの流れは [testing-and-deploy.md#release-flow](docs/design/basic/testing-and-deploy.md) に書いた。
+| 知りたいこと | 文書 |
+|---|---|
+| システムが何をするか、何をしないか | [docs/requirements.md](docs/requirements.md)。要件の原本 |
+| 言葉の意味 | [docs/glossary.md](docs/glossary.md) |
+| どう作られているか、なぜそうしたか | [docs/design/basic/architecture.md](docs/design/basic/architecture.md) から読む |
+| 設計とテストの文書の一覧と、文書の書き方 | [docs/design/README.md](docs/design/README.md) |
+| 何をどう確かめているか | [docs/test/strategy.md](docs/test/strategy.md) から読む |
+| いまのバージョンと、残っていること | [docs/progress.md](docs/progress.md) |
+
+デプロイは GitHub Actions だけが行い、手元からは行わない。ブランチの使い方とデプロイの流れは [operations.md#release-flow](docs/design/basic/operations.md) に書いた。

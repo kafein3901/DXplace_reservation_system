@@ -1,4 +1,4 @@
-// Worker の設定（docs/design/basic/testing-and-deploy.md#pinned-versions・docs/design/basic/testing-and-deploy.md#schema-changes、docs/design/detailed/api.md#worker-and-ledger）
+// Worker の設定（docs/design/basic/operations.md#pinned-versions・docs/design/basic/operations.md#schema-changes、docs/design/detailed/process/ledger.md#worker-and-ledger）
 // 有料プランや従量課金を有効にする設定は入れない（PRE-2）
 {
   "name": "dxplace-reservation-system",
@@ -14,7 +14,7 @@
   // 無料プランでは SQLite を使う Durable Object だけが作れる
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Ledger"] }],
   "env": {
-    // テスト用の Worker（testing-and-deploy.md#environments）。名前は wrangler が「上の名前-test」を付ける。
+    // テスト用の Worker（operations.md#environments）。名前は wrangler が「上の名前-test」を付ける。
     // main・assets・compatibility_date は上の値を引き継ぐ。
     // durable_objects と migrations は引き継がれないので、上と同じものを書く
     "test": {

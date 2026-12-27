@@ -1,4 +1,4 @@
-// 登録・ログイン・名前と期生の変更・自己紹介（rules/users.md#register-login-change・rules/users.md#intro）
+// 登録・ログイン・名前と期生の変更・自己紹介（process/users.md#register-login-change・process/users.md#intro-rules）
 import { describe, expect, test } from 'vitest';
 import {
   checkUserLogin,

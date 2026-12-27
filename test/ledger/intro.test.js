@@ -1,4 +1,4 @@
-// 自己紹介の保存・予約状況の自己紹介・利用者の自己紹介の管理（api/me.md#intro・api/me.md#test-points・api/reservations.md#day・api/reservations.md#test-points・api/users.md）
+// 自己紹介の保存・予約状況の自己紹介・利用者の自己紹介の管理（process/users.md#intro・cases/users.md#ledger-cases・process/availability.md#day・cases/reservations.md#ledger-cases・process/users.md）
 import { describe, expect, test } from 'vitest';
 import { COOKIE_ATTRIBUTES, MIN, T10, codeOf, insertReservation, req, rows, send, setup, withLedger } from './helpers.js';
 import { STUDENT, TEACHER, at, dayReq, seed } from './reservation-helpers.js';
