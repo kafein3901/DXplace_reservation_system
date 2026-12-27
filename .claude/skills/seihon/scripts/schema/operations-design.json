@@ -1,0 +1,29 @@
+{
+  "doc_type": "operations-design",
+  "required_headings": [
+    {
+      "canonical": "運用方針",
+      "aliases": [
+        "運用設計",
+        "Operations Policy",
+        "Operations"
+      ]
+    },
+    {
+      "canonical": "移行方針",
+      "aliases": [
+        "移行設計",
+        "Migration Policy",
+        "Migration"
+      ]
+    },
+    {
+      "canonical": "トレーサビリティ",
+      "aliases": [
+        "Traceability",
+        "トレース",
+        "追跡性"
+      ]
+    }
+  ]
+}

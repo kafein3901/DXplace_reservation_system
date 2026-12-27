@@ -1,0 +1,27 @@
+{
+  "doc_type": "test-plan",
+  "required_headings": [
+    {
+      "canonical": "スコープ",
+      "aliases": [
+        "対象範囲",
+        "Scope"
+      ]
+    },
+    {
+      "canonical": "終了基準",
+      "aliases": [
+        "完了基準",
+        "Exit Criteria"
+      ]
+    },
+    {
+      "canonical": "トレーサビリティ",
+      "aliases": [
+        "Traceability",
+        "トレース",
+        "追跡性"
+      ]
+    }
+  ]
+}

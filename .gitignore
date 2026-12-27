@@ -13,5 +13,8 @@ body.json
 # wrangler の作業ファイル
 .wrangler/
 
+# スキルのスクリプト（.claude/skills/）を動かすと Python が作る
+__pycache__/
+
 # 基盤の実測用の使い捨てコード（docs/design/basic/platform-selection.md）
 spike/

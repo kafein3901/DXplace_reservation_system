@@ -1,0 +1,44 @@
+{
+  "doc_type": "adr",
+  "required_headings": [
+    {
+      "canonical": "Context",
+      "aliases": [
+        "コンテキスト",
+        "文脈",
+        "背景"
+      ]
+    },
+    {
+      "canonical": "Decision",
+      "aliases": [
+        "決定",
+        "判断"
+      ]
+    },
+    {
+      "canonical": "Status",
+      "aliases": [
+        "ステータス",
+        "状態"
+      ]
+    },
+    {
+      "canonical": "却下案",
+      "aliases": [
+        "採用しないもの",
+        "代替案",
+        "Rejected",
+        "Alternatives"
+      ]
+    },
+    {
+      "canonical": "Consequences",
+      "aliases": [
+        "帰結",
+        "結果",
+        "影響"
+      ]
+    }
+  ]
+}

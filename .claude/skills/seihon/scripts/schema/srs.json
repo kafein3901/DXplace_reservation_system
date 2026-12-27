@@ -1,0 +1,36 @@
+{
+  "doc_type": "srs",
+  "required_headings": [
+    {
+      "canonical": "機能要件一覧",
+      "aliases": [
+        "機能要件",
+        "Functional Requirements"
+      ],
+      "exclude": [
+        "非機能要件",
+        "Non-Functional",
+        "Nonfunctional",
+        "Non Functional"
+      ]
+    },
+    {
+      "canonical": "非機能要件",
+      "aliases": [
+        "非機能要求",
+        "NFR",
+        "Non-Functional Requirements",
+        "Nonfunctional Requirements",
+        "Non Functional Requirements"
+      ]
+    },
+    {
+      "canonical": "トレーサビリティ",
+      "aliases": [
+        "Traceability",
+        "トレース",
+        "追跡性"
+      ]
+    }
+  ]
+}

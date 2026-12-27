@@ -1,0 +1,30 @@
+{
+  "doc_type": "nonfunctional-design",
+  "required_headings": [
+    {
+      "canonical": "非機能要件",
+      "aliases": [
+        "非機能要求",
+        "NFR",
+        "Non-Functional Requirements"
+      ]
+    },
+    {
+      "canonical": "測定方法",
+      "aliases": [
+        "計測方法",
+        "検証方法",
+        "Measurement",
+        "Verification Method"
+      ]
+    },
+    {
+      "canonical": "トレーサビリティ",
+      "aliases": [
+        "Traceability",
+        "トレース",
+        "追跡性"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "doc_type": "glossary",
+  "required_headings": [
+    {
+      "canonical": "用語定義",
+      "aliases": [
+        "用語集",
+        "ユビキタス言語",
+        "Glossary",
+        "Ubiquitous Language",
+        "Terms"
+      ]
+    },
+    {
+      "canonical": "コンテキスト境界",
+      "aliases": [
+        "境界",
+        "Bounded Context",
+        "Context Boundaries"
+      ]
+    }
+  ]
+}

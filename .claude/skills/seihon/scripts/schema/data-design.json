@@ -1,0 +1,22 @@
+{
+  "doc_type": "data-design",
+  "required_headings": [
+    {
+      "canonical": "論理ER",
+      "aliases": [
+        "論理データモデル",
+        "エンティティ",
+        "Logical ER",
+        "Logical Data Model"
+      ]
+    },
+    {
+      "canonical": "トレーサビリティ",
+      "aliases": [
+        "Traceability",
+        "トレース",
+        "追跡性"
+      ]
+    }
+  ]
+}

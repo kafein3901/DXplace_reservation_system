@@ -1,0 +1,34 @@
+{
+  "doc_type": "pr-faq",
+  "required_headings": [
+    {
+      "canonical": "プレスリリース",
+      "aliases": [
+        "Press Release"
+      ]
+    },
+    {
+      "canonical": "想定問答",
+      "aliases": [
+        "よくある質問",
+        "Frequently Asked Questions",
+        "Q&A"
+      ]
+    },
+    {
+      "canonical": "成功指標",
+      "aliases": [
+        "KPI",
+        "Success Metrics"
+      ]
+    },
+    {
+      "canonical": "トレーサビリティ",
+      "aliases": [
+        "Traceability",
+        "トレース",
+        "追跡性"
+      ]
+    }
+  ]
+}

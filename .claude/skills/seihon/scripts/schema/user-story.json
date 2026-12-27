@@ -1,0 +1,19 @@
+{
+  "doc_type": "user-story",
+  "required_headings": [
+    {
+      "canonical": "ユーザーストーリー",
+      "aliases": [
+        "User Story",
+        "ストーリー"
+      ]
+    },
+    {
+      "canonical": "受入基準",
+      "aliases": [
+        "受け入れ基準",
+        "Acceptance Criteria"
+      ]
+    }
+  ]
+}

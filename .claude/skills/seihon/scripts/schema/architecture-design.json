@@ -1,0 +1,36 @@
+{
+  "doc_type": "architecture-design",
+  "required_headings": [
+    {
+      "canonical": "アーキテクチャ方式",
+      "aliases": [
+        "方式設計",
+        "アーキテクチャ",
+        "Architecture"
+      ]
+    },
+    {
+      "canonical": "技術選定",
+      "aliases": [
+        "技術スタック",
+        "Technology Selection",
+        "Tech Stack"
+      ]
+    },
+    {
+      "canonical": "横断懸念",
+      "aliases": [
+        "横断的関心事",
+        "Cross-Cutting Concerns"
+      ]
+    },
+    {
+      "canonical": "トレーサビリティ",
+      "aliases": [
+        "Traceability",
+        "トレース",
+        "追跡性"
+      ]
+    }
+  ]
+}
