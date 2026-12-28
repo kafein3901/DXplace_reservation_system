@@ -1,0 +1,31 @@
+{
+  "doc_type": "external-design",
+  "required_headings": [
+    {
+      "canonical": "画面設計",
+      "aliases": [
+        "画面仕様",
+        "UI設計",
+        "Screen Design",
+        "UI Specification"
+      ]
+    },
+    {
+      "canonical": "外部インターフェース",
+      "aliases": [
+        "外部IF",
+        "API仕様",
+        "External Interface",
+        "API Specification"
+      ]
+    },
+    {
+      "canonical": "トレーサビリティ",
+      "aliases": [
+        "Traceability",
+        "トレース",
+        "追跡性"
+      ]
+    }
+  ]
+}

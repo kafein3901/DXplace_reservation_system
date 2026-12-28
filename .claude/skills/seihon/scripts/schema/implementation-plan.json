@@ -1,0 +1,31 @@
+{
+  "doc_type": "implementation-plan",
+  "required_headings": [
+    {
+      "canonical": "作業の順番",
+      "aliases": [
+        "実装順序",
+        "手順",
+        "Implementation Order",
+        "Execution Order"
+      ]
+    },
+    {
+      "canonical": "順番の理由",
+      "aliases": [
+        "順序の理由",
+        "依存とリスク",
+        "Rationale",
+        "Ordering Rationale"
+      ]
+    },
+    {
+      "canonical": "トレーサビリティ",
+      "aliases": [
+        "Traceability",
+        "トレース",
+        "追跡性"
+      ]
+    }
+  ]
+}

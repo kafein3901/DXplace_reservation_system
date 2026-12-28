@@ -1,0 +1,21 @@
+{
+  "doc_type": "acceptance-criteria",
+  "required_headings": [
+    {
+      "canonical": "受入シナリオ",
+      "aliases": [
+        "受入基準",
+        "Acceptance Criteria",
+        "Scenarios"
+      ]
+    },
+    {
+      "canonical": "トレーサビリティ",
+      "aliases": [
+        "Traceability",
+        "トレース",
+        "追跡性"
+      ]
+    }
+  ]
+}

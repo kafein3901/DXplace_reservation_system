@@ -1,0 +1,38 @@
+{
+  "doc_type": "detailed-design-data",
+  "required_headings": [
+    {
+      "canonical": "物理ER",
+      "aliases": [
+        "物理データモデル",
+        "Physical ER",
+        "Physical Data Model"
+      ]
+    },
+    {
+      "canonical": "テーブル定義",
+      "aliases": [
+        "スキーマ定義",
+        "Table Definitions",
+        "Schema"
+      ]
+    },
+    {
+      "canonical": "制約とインデックス",
+      "aliases": [
+        "インデックス",
+        "制約",
+        "Constraints and Indexes",
+        "Indexes"
+      ]
+    },
+    {
+      "canonical": "トレーサビリティ",
+      "aliases": [
+        "Traceability",
+        "トレース",
+        "追跡性"
+      ]
+    }
+  ]
+}

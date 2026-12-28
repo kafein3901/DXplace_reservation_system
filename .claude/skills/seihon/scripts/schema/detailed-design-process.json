@@ -1,0 +1,31 @@
+{
+  "doc_type": "detailed-design-process",
+  "required_headings": [
+    {
+      "canonical": "モジュール構造",
+      "aliases": [
+        "クラス構造",
+        "コンポーネント構造",
+        "Module Structure",
+        "Class Structure"
+      ]
+    },
+    {
+      "canonical": "処理仕様",
+      "aliases": [
+        "処理詳細",
+        "アルゴリズム",
+        "Process Specification",
+        "Processing Logic"
+      ]
+    },
+    {
+      "canonical": "トレーサビリティ",
+      "aliases": [
+        "Traceability",
+        "トレース",
+        "追跡性"
+      ]
+    }
+  ]
+}
