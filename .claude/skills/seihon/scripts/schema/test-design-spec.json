@@ -1,0 +1,27 @@
+{
+  "doc_type": "test-design-spec",
+  "required_headings": [
+    {
+      "canonical": "テスト条件",
+      "aliases": [
+        "Test Conditions"
+      ]
+    },
+    {
+      "canonical": "網羅方針",
+      "aliases": [
+        "カバレッジ方針",
+        "Coverage Policy",
+        "Coverage"
+      ]
+    },
+    {
+      "canonical": "トレーサビリティ",
+      "aliases": [
+        "Traceability",
+        "トレース",
+        "追跡性"
+      ]
+    }
+  ]
+}

@@ -2,18 +2,20 @@
 // npm test の最初に動く。見つかった誤りをすべて出し、1つでもあれば失敗で終わる
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
-import { dirname, join, normalize, relative } from 'node:path';
+// git が返すパスは / 区切り。Windows の node:path は \ 区切りで返し、照合できなくなる
+import { dirname, join, normalize, relative } from 'node:path/posix';
 
 const REQUIREMENTS = 'docs/requirements.md';
-// `api.md#response` のような参照の先を探す場所。前にあるものを先に使う
-const ROOTS = ['docs/design/basic', 'docs/design/detailed', 'docs/guides', 'docs/design', 'docs', '.'];
+// `external.md#response-format` のような参照の先を探す場所。前にあるものを先に使う
+const ROOTS = ['docs/design/basic', 'docs/design/detailed', 'docs/test', 'docs/guides', 'docs/design', 'docs', '.'];
 // すべての節に名前を付ける文書
-const NAMED = /^docs\/(requirements\.md|guides\/|design\/(basic|detailed)\/)/;
+const NAMED = /^docs\/((requirements|glossary)\.md|guides\/|test\/|design\/(basic|detailed)\/)/;
 
 // まだコミットしていない新しいファイルも対象にする。消したファイルは一覧に残るので除く
+// .claude/skills/ は外から入れたもので、このリポジトリの文書を指さないので除く
 const files = execFileSync('git', ['ls-files', '-z', '--cached', '--others', '--exclude-standard'], { encoding: 'utf8' })
   .split('\0')
-  .filter((path) => /(\.(md|js|html|css|jsonc|yml)|^\.gitignore)$/.test(path) && !path.includes('/vendor/') && existsSync(path));
+  .filter((path) => /(\.(md|js|html|css|jsonc|yml)|^\.gitignore)$/.test(path) && !path.includes('/vendor/') && !path.startsWith('.claude/skills/') && existsSync(path));
 
 const problems = [];
 const report = (path, line, message) => problems.push(`${path}:${line} ${message}`);
@@ -21,7 +23,7 @@ const report = (path, line, message) => problems.push(`${path}:${line} ${message
 // コードブロックの中は、見出しや参照として読まない。行の番号を変えないように空の行にする
 function linesOf(path) {
   let fenced = false;
-  return readFileSync(path, 'utf8').split('\n').map((line) => {
+  return readFileSync(path, 'utf8').split(/\r?\n/).map((line) => {
     if (!path.endsWith('.md')) return line;
     const fence = /^\s*```/.test(line);
     if (fence) fenced = !fenced;
@@ -62,7 +64,7 @@ for (const [path, lines] of contents) {
   lines.forEach((line, index) => {
     const at = index + 1;
 
-    // api/reservations.md#create の形
+    // process/reservations.md#create の形
     for (const [, name, section] of line.matchAll(/((?:[\w-]+\/)*[\w-]+\.md)#([\w-]+)/g)) {
       const target = findDocument(name);
       if (!target) report(path, at, `文書がない：${name}`);
@@ -84,7 +86,7 @@ for (const [path, lines] of contents) {
       if (!sections.get(path).has(section)) report(path, at, `節がない：#${section}`);
     }
 
-    // [api/reservations.md#create](../api/reservations.md) の形。表示の文書とリンクの先が違えば誤り
+    // [process/reservations.md#create](../process/reservations.md) の形。表示の文書とリンクの先が違えば誤り
     for (const [, label, link] of line.matchAll(/\[([^\]]*)\]\(([^)\s]+)\)/g)) {
       if (/^[a-z]+:/.test(link)) continue;
       const target = normalize(join(dirname(path), link.replace(/#.*/, '')));

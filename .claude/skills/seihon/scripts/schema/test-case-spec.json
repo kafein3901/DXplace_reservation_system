@@ -1,0 +1,19 @@
+{
+  "doc_type": "test-case-spec",
+  "required_headings": [
+    {
+      "canonical": "テストケース",
+      "aliases": [
+        "Test Cases"
+      ]
+    },
+    {
+      "canonical": "トレーサビリティ",
+      "aliases": [
+        "Traceability",
+        "トレース",
+        "追跡性"
+      ]
+    }
+  ]
+}

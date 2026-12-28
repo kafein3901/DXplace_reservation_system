@@ -1,4 +1,4 @@
-// 機器の追加・名前の変更・削除（rules/devices.md#create-rename-delete）
+// 機器の追加・名前の変更・削除（process/devices.md#create-rename-delete）
 import { describe, expect, test } from 'vitest';
 import { checkDeviceActive, checkDeviceCreate, checkDeviceDelete, checkDeviceRename } from '../../src/rules/devices.js';
 

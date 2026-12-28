@@ -1,4 +1,4 @@
-// 登録・ログイン・名前と期生の変更（api/me.md#endpoints・api/me.md#test-points）
+// 登録・ログイン・名前と期生の変更（process/users.md#endpoints・cases/users.md#ledger-cases）
 import { describe, expect, test } from 'vitest';
 import {
   COOKIE_ATTRIBUTES,

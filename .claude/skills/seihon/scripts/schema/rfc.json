@@ -1,0 +1,35 @@
+{
+  "doc_type": "rfc",
+  "required_headings": [
+    {
+      "canonical": "提案内容",
+      "aliases": [
+        "Proposal",
+        "提案"
+      ]
+    },
+    {
+      "canonical": "代替案",
+      "aliases": [
+        "Alternatives",
+        "比較案"
+      ]
+    },
+    {
+      "canonical": "未解決の論点",
+      "aliases": [
+        "未決事項",
+        "Open Questions",
+        "Unresolved Questions"
+      ]
+    },
+    {
+      "canonical": "トレーサビリティ",
+      "aliases": [
+        "Traceability",
+        "トレース",
+        "追跡性"
+      ]
+    }
+  ]
+}

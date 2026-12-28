@@ -1,0 +1,31 @@
+{
+  "doc_type": "design-doc",
+  "required_headings": [
+    {
+      "canonical": "Context",
+      "aliases": [
+        "コンテキスト",
+        "背景",
+        "文脈",
+        "Overview"
+      ]
+    },
+    {
+      "canonical": "Non-Goals",
+      "aliases": [
+        "スコープ外",
+        "対象外",
+        "扱わないこと",
+        "Out of Scope"
+      ]
+    },
+    {
+      "canonical": "トレーサビリティ",
+      "aliases": [
+        "Traceability",
+        "トレース",
+        "追跡性"
+      ]
+    }
+  ]
+}

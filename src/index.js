@@ -1,5 +1,5 @@
-// Worker の入口（docs/design/detailed/api.md#worker）
-// /api/ の要求を、手を加えずに台帳へ渡すだけ。版の食い違い（api.md#version-mismatch）の影響を受けないよう、ほかに何もしない
+// Worker の入口（docs/design/detailed/process/ledger.md#worker）
+// /api/ の要求を、手を加えずに台帳へ渡すだけ。版の食い違い（process/ledger.md#version-mismatch）の影響を受けないよう、ほかに何もしない
 import { refuse } from './api/respond.js';
 
 export { Ledger } from './ledger.js';

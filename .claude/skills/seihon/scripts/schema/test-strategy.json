@@ -1,0 +1,29 @@
+{
+  "doc_type": "test-strategy",
+  "required_headings": [
+    {
+      "canonical": "テスト方針",
+      "aliases": [
+        "品質方針",
+        "Test Policy",
+        "Testing Approach"
+      ]
+    },
+    {
+      "canonical": "テストレベル",
+      "aliases": [
+        "テスト種別",
+        "Test Levels",
+        "Test Types"
+      ]
+    },
+    {
+      "canonical": "トレーサビリティ",
+      "aliases": [
+        "Traceability",
+        "トレース",
+        "追跡性"
+      ]
+    }
+  ]
+}

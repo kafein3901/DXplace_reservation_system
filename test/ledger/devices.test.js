@@ -1,4 +1,4 @@
-// 機器（api/devices.md）
+// 機器（process/devices.md）
 import { describe, expect, test } from 'vitest';
 import { MIN, T10, codeOf, fastRoutes, fixedClock, insertReservation, req, rows, send, setup, withLedger } from './helpers.js';
 

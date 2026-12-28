@@ -1,0 +1,30 @@
+{
+  "doc_type": "test-procedure-spec",
+  "required_headings": [
+    {
+      "canonical": "前提",
+      "aliases": [
+        "事前条件",
+        "セットアップ",
+        "Preconditions",
+        "Setup"
+      ]
+    },
+    {
+      "canonical": "実行手順",
+      "aliases": [
+        "テスト手順",
+        "Execution Steps",
+        "Procedure"
+      ]
+    },
+    {
+      "canonical": "トレーサビリティ",
+      "aliases": [
+        "Traceability",
+        "トレース",
+        "追跡性"
+      ]
+    }
+  ]
+}
